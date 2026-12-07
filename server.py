@@ -35,6 +35,7 @@ MAX_BACKUP_BYTES = int(os.environ.get("YARISU_MAX_BACKUP_BYTES", str(50 * 1024 *
 MCP_ORIGIN = os.environ.get("YARISU_MCP_ORIGIN", "").rstrip("/")
 MCP_RESOURCE = MCP_ORIGIN + "/mcp"
 MCP_IDENTITY = os.environ.get("YARISU_MCP_IDENTITY", "").rstrip("/")
+MCP_TOKEN = os.environ.get("YARISU_MCP_TOKEN", "")
 RESOURCE_METADATA = "/.well-known/oauth-protected-resource"
 AUTH_METADATA = "/.well-known/oauth-authorization-server"
 MCP_CLIENT_ORIGINS = {"https://gemini.google.com", "https://chatgpt.com", MCP_ORIGIN}
@@ -600,6 +601,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def mcp_authorized(self):
         scheme, _, token = self.headers.get("Authorization", "").partition(" ")
+        if (
+            scheme.lower() == "bearer"
+            and MCP_TOKEN
+            and secrets.compare_digest(token.encode(), MCP_TOKEN.encode())
+        ):
+            return True
         if (
             scheme.lower() != "bearer"
             or len(token) > 8192

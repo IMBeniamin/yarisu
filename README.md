@@ -38,6 +38,8 @@ The remote MCP endpoint is `https://yarisu.imben.co/mcp`. In Gemini Developer Mo
 
 On an eligible ChatGPT workspace, add the same endpoint as a custom MCP plugin with OAuth and install it. In your dot profile under **Customize → Plugins**, grant it access to the Yarisu plugin if it appears. Workspace and plan permissions control tool availability and writes.
 
+For a Streamable HTTP client with a **Bearer token env var** field, use `YARISU_MCP_TOKEN` with the credential from the 1Password item `ocibox-yarisu-mcp-token`. Load it into the client's process environment and leave custom headers empty. The deployment reads the same variable through the OCibox Compose override. Supply both `YARISU_API_TOKEN` and `YARISU_MCP_TOKEN` from 1Password when recreating the app container.
+
 [Gemini Developer Mode](https://gemini.google.com/devmode) · [Connect an MCP plugin to ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [Dot plugin permissions](https://help.openai.com/en/articles/20001529-dots-privacy-security-and-safety-faqs)
 
 ## Import records
