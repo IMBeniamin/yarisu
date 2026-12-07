@@ -1,0 +1,14 @@
+services:
+  yarisu:
+    environment:
+      PAPERLESS_BASE_URL: https://docs.imben.co
+
+  ingress:
+    image: nginxinc/nginx-unprivileged:1.31-alpine
+    restart: unless-stopped
+    volumes:
+      - ./deploy/ocibox-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      apps:
+        aliases:
+          - yarisu-ingress

@@ -2,6 +2,8 @@
 
 Single-vehicle maintenance, GPL and petrol costs, Paperless invoice links, and OBD2 telemetry for a 2021 Toyota Yaris Hybrid. The app uses Python 3.12 and SQLite. There are no Python dependencies to install or browser bundles to build.
 
+The live app is at [yarus.imben.co](https://yarus.imben.co). Sign in through Authentik for the dashboard. Machine clients use a Bearer token on the same hostname.
+
 ## Run locally
 
 ```sh
@@ -27,6 +29,8 @@ Create an Authentik proxy application pointing to `http://yarisu:8080`, assign i
 Route machine traffic under `/api/` to the backend while retaining the `Authorization` header and HTTPS. If using the Authentik provider's Unauthenticated Paths to route machine traffic, use an outpost patched for GHSA-j3px-vjgh-6p6f before adding a path-prefix rule. The app checks the Bearer key independently. Protect the rest of the site through the outpost and leave `YARISU_DEV_AUTH_BYPASS` unset.
 
 [Authentik Proxy provider setup](https://docs.goauthentik.io/add-secure-apps/providers/proxy/create-proxy-provider/) · [Authentik path matching advisory](https://docs.goauthentik.io/security/cves/GHSA-j3px-vjgh-6p6f/)
+
+The OCibox deployment uses `docker compose -f compose.yaml -f deploy/ocibox-compose.yaml up -d --build` with the API token injected from 1Password. The ingress routes `/api/*` and `/openapi.json` to the Bearer gate and sends browser pages and `/ui/*` to the Authentik outpost.
 
 ## Import records
 

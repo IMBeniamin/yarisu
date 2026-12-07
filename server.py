@@ -425,6 +425,9 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/openapi.json", "/api/openapi.json"):
                 self.authorize(True)
                 return self.send_json(200, load_openapi())
+            if path == "/ui/openapi.json" and self.command == "GET":
+                self.authorize(False)
+                return self.send_json(200, load_openapi())
             if path == "/api/docs":
                 self.authorize(True)
                 payload = b'<!doctype html><meta charset="utf-8"><title>Yarisu API</title><h1>Yarisu API</h1><p><a href="/openapi.json">OpenAPI specification</a></p>'
