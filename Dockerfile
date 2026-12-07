@@ -1,5 +1,7 @@
 FROM python:3.12-slim
 
+LABEL org.opencontainers.image.source="https://github.com/IMBeniamin/yarisu"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     YARISU_HOST=0.0.0.0 \
@@ -8,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY . /app/
-RUN mkdir -p /data && chown 10001:10001 /data
+RUN python -m unittest && mkdir -p /data && chown 10001:10001 /data
 USER 10001:10001
 
 EXPOSE 8080
