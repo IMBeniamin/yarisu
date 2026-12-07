@@ -346,7 +346,8 @@ class Handler(BaseHTTPRequestHandler):
         for key, value in (headers or {}).items():
             self.send_header(key, value)
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
     def body(self, max_size=2_000_000):
         try:
@@ -416,6 +417,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.dispatch()
+
+    def do_HEAD(self):
+        if urlparse(self.path).path.rstrip("/") in {
+            "/mcp",
+            RESOURCE_METADATA,
+            RESOURCE_METADATA + "/mcp",
+            AUTH_METADATA,
+        }:
+            self.dispatch()
+        else:
+            self.send_empty(405, {})
 
     def do_POST(self):
         self.dispatch()
@@ -489,9 +501,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def mcp_request(self, path):
         if path != "/mcp":
-            if self.command != "GET":
+            if self.command not in ("GET", "HEAD"):
                 return self.send_json(
-                    405, {"error": "method not allowed"}, {"Allow": "GET"}
+                    405, {"error": "method not allowed"}, {"Allow": "GET, HEAD"}
                 )
             if path == AUTH_METADATA:
                 return self.send_json(
