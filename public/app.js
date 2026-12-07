@@ -11,6 +11,16 @@
     category: "ALL",
     query: "",
   };
+  const chartConfigs = new Map();
+  customElements.define("yarisu-chart", class extends HTMLElement {
+    mount(config) {
+      this.chart = new window.Chart(this.querySelector("canvas"), config);
+    }
+
+    disconnectedCallback() {
+      this.chart?.destroy();
+    }
+  });
   const escapeHtml = (v) =>
     String(v ?? "").replace(
       /[&<>"']/g,
@@ -40,7 +50,7 @@
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const dateFmt = (v) => {
     if (!v) return "—";
-    const d = new Date(v);
+    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v + "T00:00:00" : v);
     return Number.isNaN(+d)
       ? String(v)
       : d.toLocaleDateString(undefined, {
@@ -200,7 +210,7 @@
     return s.status === "soon" ? "Due soon" : "On track";
   }
   function progress(i, s) {
-    return `<div><div class="progress-track"><div class="progress-fill ${s.status === "overdue" ? "over" : s.status === "soon" ? "warn" : s.status === "unknown" ? "unknown" : ""}" style="width:${Math.max(3, Math.min(100, s.pct))}%"></div></div><div class="progress-caption"><span>${s.status === "unknown" ? "No baseline" : `${fmt(s.pct)}% interval`}</span><span>${i.last_service?.odometer_km != null && i.age_km != null ? `${fmt(i.age_km)} km ago` : i.last_service?.date ? dateFmt(i.last_service.date) : ""}</span></div></div>`;
+    return `<div><div class="progress-track"><div class="progress-fill ${s.status === "overdue" ? "over" : s.status === "soon" ? "warn" : s.status === "unknown" ? "unknown" : ""}" style="width:${Math.max(3, Math.min(100, s.pct))}%"></div></div><div class="progress-caption"><span>${s.status === "unknown" ? "No baseline" : `${fmt(s.pct)}% interval`}</span><span>${i.age_km != null ? `${fmt(i.age_km)} km ago` : i.last_service?.date ? dateFmt(i.last_service.date) : ""}</span></div></div>`;
   }
   function maintenanceRows(list = maintenance(), limit = 6) {
     const sorted = [...list]
@@ -252,37 +262,89 @@
     const key = window === "all" ? "all_time" : window;
     return num(costs[key]?.eur_per_100km);
   }
-  function trendBars() {
-    const months = dashboard().series?.monthly_spend || [];
-    const list = months.slice(-6);
-    const max = Math.max(
-      1,
-      ...list.map(
-        (x) => (num(x.fuel_eur) || 0) + (num(x.maintenance_eur) || 0),
-      ),
-    );
-    if (!list.length) {
-      return `<div class="empty-state">No spending recorded yet. Add fuel or service records to see your monthly trend.</div>`;
+  const dayMs = 86400000;
+  const chartMonth = new Intl.DateTimeFormat(undefined, {
+    month: "short", year: "numeric", timeZone: "UTC",
+  });
+  const chartDay = new Intl.DateTimeFormat(undefined, {
+    day: "numeric", month: "short", timeZone: "UTC",
+  });
+  const periodLabel = (period) => chartMonth.format(new Date(period + "-01"));
+  function chartBounds() {
+    if (state.fuelWindow === "all") return {};
+    const max = Date.parse(dashboard().as_of_date || todayISO()) / dayMs;
+    return { min: max - (state.fuelWindow === "30d" ? 30 : 90), max };
+  }
+  function chartColor(token) {
+    return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  }
+  function chartMarkup(id, label, config, columns, rows) {
+    chartConfigs.set(id, config);
+    const headers = columns.map((column) => `<th scope="col">${escapeHtml(column)}</th>`).join("");
+    const cells = rows.map(([date, ...values]) =>
+      `<tr><th scope="row">${escapeHtml(date)}</th>${values.map((value) => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`,
+    ).join("");
+    return `<yarisu-chart id="${id}"><canvas role="img" aria-label="${escapeHtml(label)}"></canvas></yarisu-chart>
+      <details class="chart-data"><summary>View chart data</summary>
+      <div class="table-wrap"><table class="data-table"><thead><tr>${headers}</tr></thead><tbody>${cells}</tbody></table></div></details>`;
+  }
+  function chartOptions(scales, plugins) {
+    return {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      color: chartColor("--muted"),
+      scales,
+      plugins,
+    };
+  }
+  function spendChart() {
+    const key = state.fuelWindow === "all" ? "all_time" : state.fuelWindow;
+    const series = dashboard().series?.monthly_spend_by_window?.[key] || [];
+    if (!series.length)
+      return '<div class="empty-state">No spending recorded in this period.</div>';
+    const bounds = chartBounds();
+    const recorded = new Map(series.map((row) => [row.period, row]));
+    const periods = [];
+    const end = new Date(bounds.max == null ? series.at(-1).period + "-01" : bounds.max * dayMs);
+    const start = new Date(bounds.min == null ? series[0].period + "-01" : bounds.min * dayMs);
+    start.setUTCDate(1);
+    for (const month = new Date(start); month <= end; month.setUTCMonth(month.getUTCMonth() + 1)) {
+      periods.push(month.toISOString().slice(0, 7));
     }
-    return `<div class="bar-chart">${list
-      .map((x) => {
-        const a = num(x.fuel_eur) ?? 0,
-          b = num(x.maintenance_eur) ?? 0;
-        return `<div class="bar-group"><div class="bar" title="Fuel ${euro(a)}" style="height:${Math.max(3, (a / max) * 100)}%"></div><div class="bar alt" title="Maintenance ${euro(b)}" style="height:${Math.max(2, (b / max) * 100)}%"></div></div>`;
-      })
-      .join(
-        "",
-      )}</div><div class="bar-labels">${list.map((x) => `<span>${escapeHtml(x.label || x.period || x.month || String(x.date || "").slice(5, 7))}</span>`).join("")}</div>`;
+    const months = periods.map(periodLabel);
+    const fuel = periods.map((period) => recorded.get(period)?.fuel_eur ?? 0);
+    const maintenance = periods.map((period) => recorded.get(period)?.maintenance_eur ?? 0);
+    return chartMarkup("monthly-spend-chart", "Monthly fuel and maintenance spending in euros", {
+      type: "bar",
+      data: {
+        labels: months,
+        datasets: [
+          { label: "Fuel", data: fuel, backgroundColor: chartColor("--chart-fuel") },
+          { label: "Maintenance", data: maintenance, backgroundColor: chartColor("--chart-maintenance") },
+        ],
+      },
+      options: chartOptions({
+        x: { grid: { display: false }, ticks: { maxRotation: 0 } },
+        y: { beginAtZero: true, ticks: { callback: (value) => euro(value, Number.isInteger(value) ? 0 : 2) } },
+      }, {
+        legend: { position: "bottom", labels: { boxWidth: 12, boxHeight: 12 } },
+        tooltip: { mode: "index", intersect: false, callbacks: {
+          label: ({ dataset, parsed }) => `${dataset.label}: ${euro(parsed.y)}`,
+        } },
+      }),
+    }, ["Month", "Fuel", "Maintenance"], months.map((month, i) => [
+      month, euro(fuel[i]), euro(maintenance[i]),
+    ]));
   }
   function spendSummary() {
-    const series = dashboard().series || {},
-      now = new Date();
-    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const series = dashboard().series || {};
+    const monthKey = (dashboard().as_of_date || todayISO()).slice(0, 7);
     const month = (series.monthly_spend || []).find(
       (x) => x.period === monthKey,
     );
     const year = (series.yearly_spend || []).find(
-      (x) => x.period === String(now.getFullYear()),
+      (x) => x.period === monthKey.slice(0, 4),
     );
     const cell = (label, row) =>
       `<div class="spend-cell"><small>${label}</small><b>${row ? euro((num(row.fuel_eur) || 0) + (num(row.maintenance_eur) || 0)) : "—"}</b><span>Fuel ${row ? euro(row.fuel_eur) : "—"} · Service ${row ? euro(row.maintenance_eur) : "—"}</span></div>`;
@@ -300,14 +362,18 @@
       btn("Log fill-up", "fuel-add", "btn btn-primary", "＋") +
       btn("Log service", "service-select", "btn", "＋");
     const cost = costValue(state.fuelWindow);
-    return `${header("Overview", "A clear picture of your Yaris, from the next service to every litre.", buttons)}${codes.length ? `<div class="dtc-banner"><span class="dtc-symbol">!</span><div><b>Diagnostic trouble codes detected</b><br><span>${escapeHtml(codes.join(" · "))}${t?.pending_dtcs?.length ? " · Pending" : ""}</span></div><button class="link-button" style="margin-left:auto" data-action="telemetry">Review snapshot ↗</button></div>` : ""}<div class="grid metric-grid">${metric("ODOMETER", `${fmt(odo)} <span style="font:500 11px system-ui;letter-spacing:0">km</span>`, "Update reading", "↗", "blue")}${metric("NEEDS ATTENTION", String(c.overdue + c.soon), `${c.overdue} overdue · ${c.soon} due soon`, "!", "red", c.overdue ? "alert" : "")}${metric("FUEL COST / 100 KM", cost === null ? "—" : euro(cost), `Blended · ${state.fuelWindow === "30d" ? "30 days" : state.fuelWindow === "90d" ? "90 days" : "all time"}`, "€", "green")}${metric("LATEST GPL EFFICIENCY", lastGpl ? `${fmt(lastGpl.km_per_litre, 1)} <span style="font:500 11px system-ui">km/L</span>` : "—", lastGpl ? `${dateFmt(lastGpl.end_date)} · last full-tank run` : "Add fill-ups to calculate", "◉", "amber")}</div><div class="grid overview-grid"><div class="card section-card"><div class="section-title"><div><h2>Maintenance priorities</h2><p>Your next items, ranked by urgency</p></div><div class="status-pills"><span class="status-pill pill-red">${c.overdue} overdue</span><span class="status-pill pill-amber">${c.soon} soon</span><span class="status-pill pill-green">${c.ok} on track</span><span class="status-pill pill-neutral">${c.unknown} unknown</span></div></div><div class="maintenance-list">${maintenanceRows(maintenance(), 7)}</div><div style="text-align:right;padding-top:10px"><button class="link-button" data-view="garage">All maintenance items ↗</button></div></div><div class="right-column"><div class="card section-card fuel-summary"><div class="section-title"><div><h2>Fuel cost trend</h2><p>Monthly spend · GPL + petrol</p></div><div class="cost-switch"><button data-window="30d" class="${state.fuelWindow === "30d" ? "active" : ""}">30D</button><button data-window="90d" class="${state.fuelWindow === "90d" ? "active" : ""}">90D</button><button data-window="all" class="${state.fuelWindow === "all" ? "active" : ""}">ALL</button></div></div><div class="cost-main"><div><span class="cost-value">${cost === null ? "—" : euro(cost)}</span><span class="cost-unit">/ 100 km</span></div><span class="cost-window">${state.fuelWindow === "30d" ? "last 30 days" : state.fuelWindow === "90d" ? "last 90 days" : "all time"}</span></div>${trendBars()}${spendSummary()}<div class="legend" style="margin-top:10px"><span><i></i>Fuel</span><span><i class="alt"></i>Maintenance</span><button class="link-button" style="margin-left:auto" data-view="fuel">Fuel details ↗</button></div></div><div class="card section-card alert-card ${c.overdue ? "critical" : ""}"><p class="alert-title">${c.overdue ? "Current maintenance focus" : "Maintenance baseline"}</p><p class="alert-text">${(() => {
+    return `${header("Overview", "A clear picture of your Yaris, from the next service to every litre.", buttons)}${codes.length ? `<div class="dtc-banner"><span class="dtc-symbol">!</span><div><b>Diagnostic trouble codes detected</b><br><span>${escapeHtml(codes.join(" · "))}${t?.pending_dtcs?.length ? " · Pending" : ""}</span></div><button class="link-button" style="margin-left:auto" data-action="telemetry">Review snapshot ↗</button></div>` : ""}<div class="grid metric-grid">${metric("ODOMETER", `${fmt(odo)} <span style="font:500 11px system-ui;letter-spacing:0">km</span>`, "Update reading", "↗", "blue")}${metric("NEEDS ATTENTION", String(c.overdue + c.soon), `${c.overdue} overdue · ${c.soon} due soon`, "!", "red", c.overdue ? "alert" : "")}${metric("FUEL COST / 100 KM", cost === null ? "—" : euro(cost), `Blended · ${state.fuelWindow === "30d" ? "30 days" : state.fuelWindow === "90d" ? "90 days" : "all time"}`, "€", "green")}${metric("LATEST GPL CONSUMPTION", lastGpl ? `${fmt(lastGpl.l_per_100km, 1)} <span style="font:500 11px system-ui">L/100 km</span>` : "—", lastGpl ? `${dateFmt(lastGpl.end_date)} · full-to-full run` : "Add fill-ups to calculate", "◉", "amber")}</div><div class="grid overview-grid"><div class="card section-card"><div class="section-title"><div><h2>Maintenance priorities</h2><p>Your next items, ranked by urgency</p></div><div class="status-pills"><span class="status-pill pill-red">${c.overdue} overdue</span><span class="status-pill pill-amber">${c.soon} soon</span><span class="status-pill pill-green">${c.ok} on track</span><span class="status-pill pill-neutral">${c.unknown} unknown</span></div></div><div class="maintenance-list">${maintenanceRows(maintenance(), 7)}</div><div style="text-align:right;padding-top:10px"><button class="link-button" data-view="garage">All maintenance items ↗</button></div></div><div class="right-column"><div class="card section-card fuel-summary"><div class="section-title"><div><h2>Fuel cost trend</h2><p>Monthly fuel and maintenance spend</p></div><div class="cost-switch"><button data-window="30d" aria-pressed="${state.fuelWindow === "30d"}" class="${state.fuelWindow === "30d" ? "active" : ""}">30D</button><button data-window="90d" aria-pressed="${state.fuelWindow === "90d"}" class="${state.fuelWindow === "90d" ? "active" : ""}">90D</button><button data-window="all" aria-pressed="${state.fuelWindow === "all"}" class="${state.fuelWindow === "all" ? "active" : ""}">ALL</button></div></div><div class="cost-main"><div><span class="cost-value">${cost === null ? "—" : euro(cost)}</span><span class="cost-unit">/ 100 km</span></div><span class="cost-window">${state.fuelWindow === "30d" ? "last 30 days" : state.fuelWindow === "90d" ? "last 90 days" : "all time"}</span></div>${spendChart()}${spendSummary()}<div class="chart-links"><button class="link-button" style="margin-left:auto" data-view="fuel">Fuel details ↗</button></div></div><div class="card section-card alert-card ${c.overdue ? "critical" : ""}"><p class="alert-title">${c.overdue ? "Current maintenance focus" : "Maintenance baseline"}</p><p class="alert-text">${(() => {
       const oil = maintenance().find((i) => /oil/i.test(i.name || ""));
       const last = oil?.last_service;
+      const km = num(oil?.last_service_odometer_km);
+      const kmDate = oil?.last_service_odometer_date;
       const note = (oil?.notes || "")
         .replace(/\s*Last done at [^.]+\.?/i, "")
         .trim();
+      const reading = km === null ? "" : ` Last recorded odometer: ${fmt(km)} km${kmDate ? ` on ${dateFmt(kmDate)}` : ""}.`;
+      const date = last?.date && last.date !== kmDate ? ` Latest dated service: ${dateFmt(last.date)}.` : "";
       return last
-        ? `${escapeHtml(oil.name)} is ${escapeHtml(dueText(oil, statusFor(oil)).toLowerCase())}; last recorded at ${fmt(last.odometer_km)} km${last.date ? ` on ${dateFmt(last.date)}` : ""}. ${escapeHtml(note)}`
+        ? `${escapeHtml(oil.name)}: ${escapeHtml(dueText(oil, statusFor(oil)).toLowerCase())}.${reading}${date} ${escapeHtml(note)}`
         : "Service history is unknown for several items. Add records to establish accurate due dates.";
     })()}</p><button class="link-button" data-action="service-select">Log a service →</button></div></div></div><div class="grid bottom-grid"><div class="card section-card"><div class="section-title"><div><h2>Vehicle at a glance</h2><p>2021 Toyota Yaris MK4 Hybrid · XP210</p></div><button class="link-button" data-action="edit-vehicle">Edit odometer</button></div><div class="snapshot-grid"><div class="snapshot-stat"><small>ENGINE</small><b>1.5L Hybrid</b></div><div class="snapshot-stat"><small>GPL TANK</small><b>${fmt(v.gpl_tank_litres ?? 36)} L</b></div><div class="snapshot-stat"><small>PETROL TANK</small><b>${fmt(v.petrol_tank_litres ?? 36)} L</b></div><div class="snapshot-stat"><small>OIL SERVICE AGE</small><b>${(() => {
       const oil = maintenance().find((i) => /oil/i.test(i.name || ""));
@@ -325,16 +391,11 @@
       String(b.date || "").localeCompare(String(a.date || "")),
     );
   }
-  function fuelRow(x) {
+  function fuelRow(x, interval, duplicate) {
     const type = String(x.fuel_type || x.fuel || "GPL");
     const key = /petrol|benzina/i.test(type) ? "petrol" : "gpl";
-    const interval = dashboard().consumption?.[key]?.intervals?.find(
-      (r) => Number(r.end_odometer_km) === Number(x.odometer_km),
-    );
-    const efficiency = interval
-      ? `${fmt(interval.km_per_litre, 1)} km/L · ${fmt(interval.l_per_100km, 1)} L/100`
-      : "—";
-    return `<tr><td>${dateFmt(x.date)}</td><td><span class="fuel-type"><i class="fuel-dot ${key === "petrol" ? "petrol" : ""}"></i>${escapeHtml(type.toUpperCase())}</span>${x.needs_review ? '<span class="needs-review" style="margin-left:7px">Review</span>' : ""}</td><td>${fmt(x.odometer_km)} km</td><td>${fmt(x.litres, 2)} L${x.full_tank ? '<span class="pill-neutral status-pill" style="margin-left:6px">FULL</span>' : ""}</td><td>${euro(x.total_eur)}</td><td>${euro(x.unit_price_eur, 3)}/L</td><td>${efficiency}</td><td><div class="table-actions">${x.paperless_doc_id ? `<a class="table-action" title="Paperless document" href="${escapeHtml(paperlessUrl(x.paperless_doc_id))}" target="_blank" rel="noopener">↗</a>` : ""}<button class="table-action" data-action="edit-fuel" data-id="${escapeHtml(x.id)}" title="Edit">✎</button><button class="table-action" data-action="delete-fuel" data-id="${escapeHtml(x.id)}" title="Delete">×</button></div></td></tr>`;
+    const efficiency = interval ? `${fmt(interval.l_per_100km, 1)} L/100 km` : "—";
+    return `<tr><td>${dateFmt(x.date)}</td><td><span class="fuel-type"><i class="fuel-dot ${key === "petrol" ? "petrol" : ""}"></i>${escapeHtml(type.toUpperCase())}</span>${duplicate ? '<span class="needs-review" title="Matching fill-up already counted" style="margin-left:7px">Duplicate</span>' : x.needs_review ? '<span class="needs-review" style="margin-left:7px">Review</span>' : ""}</td><td>${fmt(x.odometer_km)} km</td><td>${fmt(x.litres, 2)} L${x.full_tank ? '<span class="pill-neutral status-pill" style="margin-left:6px">FULL</span>' : ""}</td><td>${euro(x.total_eur)}</td><td>${euro(x.unit_price_eur, 3)}/L</td><td>${efficiency}</td><td><div class="table-actions">${x.paperless_doc_id ? `<a class="table-action" title="Paperless document" href="${escapeHtml(paperlessUrl(x.paperless_doc_id))}" target="_blank" rel="noopener">↗</a>` : ""}<button class="table-action" data-action="edit-fuel" data-id="${escapeHtml(x.id)}" title="Edit">✎</button><button class="table-action" data-action="delete-fuel" data-id="${escapeHtml(x.id)}" title="Delete">×</button></div></td></tr>`;
   }
   function paperlessUrl(id) {
     const base = data().settings?.paperless_base_url || "";
@@ -346,39 +407,70 @@
     const list = fuelFiltered(),
       d = dashboard(),
       cost = costValue(state.fuelWindow);
-    return `${header("Fuel log", "Every fill-up in one place, with clear costs and real-world efficiency.", btn("Add fill-up", "fuel-add", "btn btn-primary", "＋"))}<div class="grid metric-grid fuel-metrics">${metric("BLENDED COST", cost === null ? "—" : euro(cost), "Fuel spend per 100 km", "€", "green")}${metric("FUEL THIS MONTH", euro((d.series?.monthly_spend || []).find((x) => x.period === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`)?.fuel_eur), "GPL + petrol spend", "↗", "amber")}${metric("LAST GPL RUN", fmt(d.consumption?.gpl?.intervals?.slice(-1)[0]?.km_per_litre, 1) === "—" ? "—" : `${fmt(d.consumption?.gpl?.intervals?.slice(-1)[0]?.km_per_litre, 1)} km/L`, "Consecutive full tanks", "◉", "blue")}</div><div class="card chart-card" style="margin-bottom:14px"><div class="section-title"><div><h2>Efficiency & running cost</h2><p>Compare blended cost and GPL tank efficiency</p></div><select class="select-small" id="fuel-window"><option value="90d">Last 90 days</option><option value="30d">Last 30 days</option><option value="all">All time</option></select></div>${`<div class="grid split-grid trend-pair">${trendSvg("Blended cost", d.series?.blended_cost || [], "eur_per_100km", "date", "EUR / 100 km")}${trendSvg("GPL consumption", d.series?.gpl_consumption || [], "l_per_100km", "end_date", "L / 100 km")}</div>`}</div><div class="card table-card"><div class="table-toolbar"><div><div class="section-title" style="margin:0"><div><h2>Fill-up history</h2><p>${list.length} records · newest first</p></div></div></div><div class="actions"><input id="fuel-search" class="search-field" placeholder="Search records…" value="${escapeHtml(state.query)}"><button class="btn btn-sm" data-action="fuel-export">↓ Export CSV</button></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Fuel</th><th>Odometer</th><th>Quantity</th><th>Total</th><th>Unit price</th><th>Efficiency</th><th></th></tr></thead><tbody>${list.length ? list.map(fuelRow).join("") : '<tr><td colspan="8"><div class="empty-state">No fill-ups yet. Add your first one to start tracking cost and efficiency.</div></td></tr>'}</tbody></table></div></div>`;
-  }
-  function trendSvg(title, rows, valueKey, labelKey, unit) {
-    const values = (Array.isArray(rows) ? rows : [])
-      .map((r) => ({
-        value: num(r[valueKey]),
-        label:
-          labelKey === "period"
-            ? { "30d": "30D", "90d": "90D", all_time: "ALL" }[r[labelKey]] ||
-              String(r[labelKey])
-            : String(r[labelKey] || "").slice(5, 10),
-      }))
-      .filter((r) => r.value !== null);
-    if (values.length < 2)
-      return `<div class="card chart-card"><div class="section-title"><h2>${title}</h2><span class="muted">${unit}</span></div><div class="empty-state">More records are needed to show this trend.</div></div>`;
-    const w = 780,
-      h = 145,
-      pad = 23,
-      vals = values.map((x) => x.value),
-      min = Math.min(...vals),
-      max = Math.max(...vals);
-    const points = vals.map(
-      (v, i) =>
-        `${pad + (i * (w - 2 * pad)) / (vals.length - 1)},${h - pad - ((v - min) / (max - min || 1)) * (h - 2 * pad)}`,
+    const latest = d.consumption?.gpl?.latest;
+    const intervals = new Map(
+      Object.values(d.consumption || {}).flatMap(({ intervals }) =>
+        intervals.map((run) => [run.end_record_id, run]),
+      ),
     );
-    return `<div class="card chart-card"><div class="section-title"><div><h2>${title}</h2><p>${unit}</p></div></div><svg class="trend-chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line class="chart-grid" x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}"/><line class="chart-grid" x1="${pad}" y1="${h / 2}" x2="${w - pad}" y2="${h / 2}"/><line class="chart-grid" x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}"/><polyline class="chart-line" points="${points.join(" ")}"/>${points
-      .map((q) => {
-        const [cx, cy] = q.split(",");
-        return `<circle class="chart-dot" cx="${cx}" cy="${cy}" r="3"/>`;
-      })
-      .join(
-        "",
-      )}${values.map((x, i) => `<text class="chart-label" x="${pad + (i * (w - 2 * pad)) / (vals.length - 1)}" y="${h - 3}" text-anchor="middle">${escapeHtml(x.label)}</text>`).join("")}</svg><div class="legend"><span>Latest: <b>${fmt(vals.at(-1), 2)} ${unit}</b></span></div></div>`;
+    const duplicates = new Set(d.duplicate_fuel_ids);
+    return `${header("Fuel log", "Every fill-up in one place, with clear costs and real-world efficiency.", btn("Add fill-up", "fuel-add", "btn btn-primary", "＋"))}<div class="grid metric-grid fuel-metrics">${metric("BLENDED COST", cost === null ? "—" : euro(cost), cost === null ? "Needs two different odometer readings" : "Fuel spend per 100 km", "€", "green")}${metric("FUEL THIS MONTH", euro((d.series?.monthly_spend || []).find((x) => x.period === (d.as_of_date || todayISO()).slice(0, 7))?.fuel_eur), "GPL + petrol spend", "↗", "amber")}${metric("LAST GPL RUN", latest ? `${fmt(latest.l_per_100km, 1)} L/100 km` : "—", latest ? dateFmt(latest.end_date) : "Add full-tank fill-ups", "◉", "blue")}</div><div class="card chart-card" style="margin-bottom:14px"><div class="section-title"><div><h2>Efficiency & running cost</h2><p>Compare blended cost and GPL tank efficiency</p></div><select class="select-small" id="fuel-window" aria-label="Chart date range"><option value="90d">Last 90 days</option><option value="30d">Last 30 days</option><option value="all">All time</option></select></div>${`<div class="grid split-grid trend-pair">${trendChart("blended-cost-chart", "Blended cost", d.series?.blended_cost, "eur_per_100km", "date", "€/100 km", 30)}${trendChart("gpl-consumption-chart", "GPL consumption", d.series?.gpl_consumption, "l_per_100km", "end_date", "L/100 km", 90)}</div>`}</div><div class="card table-card fuel-history"><div class="table-toolbar"><div><div class="section-title" style="margin:0"><div><h2>Fill-up history</h2><p>${list.length} records · newest first${duplicates.size ? " · duplicate fills count once in totals" : ""}</p></div></div></div><div class="actions"><input id="fuel-search" class="search-field" placeholder="Search records…" value="${escapeHtml(state.query)}"><button class="btn btn-sm" data-action="fuel-export">↓ Export CSV</button></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Fuel</th><th>Odometer</th><th>Quantity</th><th>Total</th><th>Unit price</th><th>Consumption</th><th></th></tr></thead><tbody>${list.length ? list.map((row) => fuelRow(row, intervals.get(row.id), duplicates.has(row.id))).join("") : '<tr><td colspan="8"><div class="empty-state">No fill-ups yet. Add your first one to start tracking cost and efficiency.</div></td></tr>'}</tbody></table></div></div>`;
+  }
+  function trendChart(id, title, rows = [], valueKey, dateKey, unit, gapDays) {
+    const bounds = chartBounds();
+    const points = rows.map((row) => ({
+      x: Date.parse(row[dateKey]) / dayMs,
+      y: num(row[valueKey]),
+    })).filter(({ x }) => Number.isFinite(x) && x >= (bounds.min ?? -Infinity) && x <= (bounds.max ?? Infinity));
+    const measured = points.filter(({ y }) => y !== null);
+    const subtitle = id === "blended-cost-chart" ? " · Rolling 30 days" : "";
+    const heading = `<div class="section-title"><div><h2>${title}</h2><p>${unit}${subtitle}</p></div></div>`;
+    if (!measured.length)
+      return `<div class="card chart-card">${heading}<div class="empty-state">No calculated values in this period.</div></div>`;
+    const first = measured[0];
+    const latest = measured.at(-1);
+    const span = (bounds.max ?? latest.x) - (bounds.min ?? first.x);
+    const timeline = span > 120 ? chartMonth : chartDay;
+    const pointsWithGaps = [];
+    for (const point of points) {
+      const previous = pointsWithGaps.at(-1);
+      if (previous && point.x - previous.x > gapDays)
+        pointsWithGaps.push({ x: (previous.x + point.x) / 2, y: null });
+      pointsWithGaps.push(point);
+    }
+    const settings = {
+      type: "line",
+      data: {
+        datasets: [{
+          label: title,
+          data: pointsWithGaps,
+          borderColor: chartColor("--chart-fuel"),
+          backgroundColor: chartColor("--chart-fuel"),
+          borderWidth: 2,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          clip: 5,
+          spanGaps: false,
+        }],
+      },
+      options: chartOptions({
+        x: { type: "linear", ...bounds, grid: { display: false }, ticks: {
+          maxTicksLimit: 5, maxRotation: 0, precision: 0,
+          callback: (value) => timeline.format(value * dayMs),
+        } },
+        y: { beginAtZero: true, ticks: { maxTicksLimit: 5 } },
+      }, {
+        legend: { display: false },
+        tooltip: { mode: "nearest", axis: "x", intersect: false, callbacks: {
+          title: ([item]) => dateFmt(new Date(item.parsed.x * dayMs).toISOString().slice(0, 10)),
+          label: ({ parsed }) => `${fmt(parsed.y, 2)} ${unit}`,
+        } },
+      }),
+    };
+    const pointDate = (point) => dateFmt(new Date(point.x * dayMs).toISOString().slice(0, 10));
+    const chart = chartMarkup(id, `${title} in ${unit}`, settings, ["Date", unit],
+      measured.map((point) => [pointDate(point), fmt(point.y, 2)]));
+    return `<div class="card chart-card">${heading}${chart}<div class="chart-latest">Latest <b>${fmt(latest.y, 2)} ${unit}</b> on ${pointDate(latest)}</div></div>`;
   }
   function renderGarage() {
     const tabs = [
@@ -388,6 +480,13 @@
       ["settings", "Settings & backup"],
     ];
     return `${header("Items & history", "Your maintenance plan, service records and vehicle health.")}<div class="subnav">${tabs.map(([k, l]) => `<button class="tab ${state.garageTab === k ? "active" : ""}" data-garage-tab="${k}">${l}</button>`).join("")}</div>${state.garageTab === "items" ? renderItems() : state.garageTab === "history" ? renderHistory() : state.garageTab === "telemetry" ? renderTelemetry() : renderSettings()}`;
+  }
+  function lastCompleted(item) {
+    const km = num(item.last_service_odometer_km);
+    const date = item.last_service?.date;
+    if (km === null) return date ? dateFmt(date) : '<span class="muted">Unknown</span>';
+    const sameService = date && date === item.last_service_odometer_date;
+    return `${fmt(km)} km${date ? `<div class="muted">${sameService ? "" : "Latest dated service "}${dateFmt(date)}</div>` : ""}`;
   }
   function renderItems() {
     const cats = [
@@ -408,7 +507,7 @@
         .map((i) => {
           const statusRow = statusItem(i.id),
             s = statusFor(statusRow);
-          return `<tr><td>${escapeHtml(i.name)}${i.notes ? `<div class="muted" style="font-size:9px;font-weight:400;margin-top:3px">${escapeHtml(i.notes)}</div>` : ""}</td><td>${escapeHtml(i.category || "—")}</td><td>${i.interval_km ? `${fmt(i.interval_km)} km` : ""}${i.interval_km && i.interval_months ? " · " : ""}${i.interval_months ? `${fmt(i.interval_months)} mo` : ""}${!i.interval_km && !i.interval_months ? "—" : ""}</td><td>${statusRow.last_service?.odometer_km ? `${fmt(statusRow.last_service.odometer_km)} km` : statusRow.last_service?.date ? dateFmt(statusRow.last_service.date) : '<span class="muted">Unknown</span>'}</td><td>${escapeHtml(dueText(statusRow, s))}</td><td><span class="status-pill ${s.status === "overdue" ? "pill-red" : s.status === "soon" ? "pill-amber" : s.status === "ok" ? "pill-green" : "pill-neutral"}">${s.status.toUpperCase()}</span></td><td><div class="table-actions"><button class="table-action" data-action="item-details" data-id="${escapeHtml(i.id)}" title="Item details and service history" aria-label="Details for ${escapeHtml(i.name)}">ⓘ</button><button class="table-action" data-action="service" data-id="${escapeHtml(i.id)}" title="Log service">＋</button><button class="table-action" data-action="edit-item" data-id="${escapeHtml(i.id)}" title="Edit">✎</button><button class="table-action" data-action="delete-item" data-id="${escapeHtml(i.id)}" title="Delete">×</button></div></td></tr>`;
+          return `<tr><td>${escapeHtml(i.name)}${i.notes ? `<div class="muted" style="font-size:9px;font-weight:400;margin-top:3px">${escapeHtml(i.notes)}</div>` : ""}</td><td>${escapeHtml(i.category || "—")}</td><td>${i.interval_km ? `${fmt(i.interval_km)} km` : ""}${i.interval_km && i.interval_months ? " · " : ""}${i.interval_months ? `${fmt(i.interval_months)} mo` : ""}${!i.interval_km && !i.interval_months ? "—" : ""}</td><td>${lastCompleted(statusRow)}</td><td>${escapeHtml(dueText(statusRow, s))}</td><td><span class="status-pill ${s.status === "overdue" ? "pill-red" : s.status === "soon" ? "pill-amber" : s.status === "ok" ? "pill-green" : "pill-neutral"}">${s.status.toUpperCase()}</span></td><td><div class="table-actions"><button class="table-action" data-action="item-details" data-id="${escapeHtml(i.id)}" title="Item details and service history" aria-label="Details for ${escapeHtml(i.name)}">ⓘ</button><button class="table-action" data-action="service" data-id="${escapeHtml(i.id)}" title="Log service">＋</button><button class="table-action" data-action="edit-item" data-id="${escapeHtml(i.id)}" title="Edit">✎</button><button class="table-action" data-action="delete-item" data-id="${escapeHtml(i.id)}" title="Delete">×</button></div></td></tr>`;
         })
         .join("") ||
       '<tr><td colspan="7"><div class="empty-state">No items match this filter.</div></td></tr>'
@@ -426,7 +525,7 @@
         String(a.recorded_at || a.timestamp || a.date || ""),
       ),
     );
-    return `<div class="grid split-grid" style="margin-bottom:14px">${snapshot()}<div class="card section-card"><div class="section-title"><div><h2>Import OBD data</h2><p>Upload a CSV export from your OBD logger</p></div><span class="metric-icon blue">⇧</span></div><p class="helper">CSV rows can include LTFT, STFT, 12V voltage, coolant temperature, HV battery readings and DTC codes. Available columns are detected from the header row.</p><label class="btn" for="telemetry-csv">Choose CSV file</label><input id="telemetry-csv" type="file" accept=".csv,text/csv" hidden><button class="btn btn-primary" data-action="telemetry-add" style="margin-left:6px">＋ Add snapshot</button><div id="csv-file-name" class="helper" style="margin-top:9px"></div></div></div><div class="card table-card"><div class="table-toolbar"><div><h2 style="font:700 13px system-ui;margin:0">Telemetry history</h2><p style="font-size:10px;color:#929ca6;margin:4px 0 0">${t.length} snapshots</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Time</th><th>Odometer</th><th>12V</th><th>Coolant</th><th>LTFT</th><th>HV SoC</th><th>DTCs</th><th>Source</th></tr></thead><tbody>${
+    return `<div class="grid split-grid" style="margin-bottom:14px">${snapshot()}<div class="card section-card"><div class="section-title"><div><h2>Import OBD data</h2><p>Upload a CSV export from your OBD logger</p></div><span class="metric-icon blue">⇧</span></div><p class="helper">CSV rows can include LTFT, STFT, 12V voltage, coolant temperature, HV battery readings and DTC codes. Available columns are detected from the header row.</p><label class="btn" for="telemetry-csv">Choose CSV file</label><input id="telemetry-csv" type="file" accept=".csv,text/csv" hidden><button class="btn btn-primary" data-action="telemetry-add" style="margin-left:6px">＋ Add snapshot</button><div id="csv-file-name" class="helper" style="margin-top:9px"></div></div></div><div class="card table-card"><div class="table-toolbar"><div><h2 style="font:700 13px system-ui;margin:0">Telemetry history</h2><p style="font-size:10px;color:var(--muted);margin:4px 0 0">${t.length} snapshots</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Time</th><th>Odometer</th><th>12V</th><th>Coolant</th><th>LTFT</th><th>HV SoC</th><th>DTCs</th><th>Source</th></tr></thead><tbody>${
       t
         .map(
           (x) =>
@@ -462,12 +561,19 @@
       day: "numeric",
     });
     const c = $("#app-content");
+    chartConfigs.clear();
     c.innerHTML =
       state.view === "dashboard"
         ? renderDashboard()
         : state.view === "fuel"
           ? renderFuel()
           : renderGarage();
+    for (const [id, config] of chartConfigs) {
+      const chart = document.getElementById(id);
+      if (window.Chart) chart.mount(config);
+      else chart.innerHTML = '<div class="empty-state">Couldn’t load the chart. The data is available below.</div>';
+    }
+    chartConfigs.clear();
     bindView();
   }
   function modal(title, body, submitLabel = "Save") {
@@ -711,8 +817,10 @@
     $$("[data-window]").forEach(
       (b) =>
         (b.onclick = () => {
+          const focused = document.activeElement === b;
           state.fuelWindow = b.dataset.window;
           render();
+          if (focused) $(`[data-window="${state.fuelWindow}"]`).focus();
         }),
     );
     const fs = $("#fuel-search");
@@ -738,8 +846,10 @@
     $("#fuel-window") &&
       (($("#fuel-window").value = state.fuelWindow),
       ($("#fuel-window").onchange = (e) => {
+        const focused = document.activeElement === e.target;
         state.fuelWindow = e.target.value;
         render();
+        if (focused) $("#fuel-window").focus();
       }));
     $("#telemetry-csv")?.addEventListener("change", (e) => {
       const f = e.target.files[0];

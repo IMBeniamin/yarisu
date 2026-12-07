@@ -1,8 +1,23 @@
 # yarisu
 
-Single-vehicle maintenance, GPL and petrol costs, Paperless invoice links, and OBD2 telemetry for a 2021 Toyota Yaris Hybrid. The app uses Python 3.12 and SQLite. There are no Python dependencies to install or browser bundles to build.
+**A self-hosted car journal for a Toyota Yaris Hybrid running on GPL and petrol.**
 
-The live app is at [yarisu.imben.co](https://yarisu.imben.co). Sign in through Authentik for the dashboard. Machine clients use a Bearer token on the same hostname.
+Track what you spend at the pump, see what the car is due for, and keep the receipts and diagnostic readings that explain its history. Yarisu runs on Python and SQLite, with a browser interface and a token-authenticated API.
+
+- **Fuel log** — Record full and partial fill-ups, compare GPL consumption in L/100 km, and track combined fuel cost in €/100 km.
+- **Maintenance** — Keep service history and prioritize work by mileage or elapsed time.
+- **Receipts and telemetry** — Link Paperless-ngx invoices and import OBD2 readings.
+- **Data ownership** — Keep the journal in your own SQLite volume and export it as a JSON backup.
+
+The hosted instance at [yarisu.imben.co](https://yarisu.imben.co) requires Authentik sign-in. The GitHub repository contains the app and its starter data. The hosted database and backups stay on the server.
+
+## Screenshots
+
+Both screenshots use a disposable demo database with sample fill-ups.
+
+| Overview | Fuel log |
+| --- | --- |
+| [![Yarisu overview showing maintenance priorities and monthly spending](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![Yarisu fuel log showing blended cost and GPL consumption charts](docs/screenshots/fuel-log.png)](docs/screenshots/fuel-log.png) |
 
 ## Run locally
 
@@ -11,6 +26,8 @@ YARISU_DEV_AUTH_BYPASS=1 python3 server.py
 ```
 
 Open [localhost:8080](http://127.0.0.1:8080). The default server listens on loopback. A fresh database loads the December 2026 vehicle baseline and maintenance items from `seed.json`. Set `YARISU_DB_PATH` to use another database. Set `YARISU_API_TOKEN` to test the Bearer API locally.
+
+The charts use the vendored Chart.js 4.6.3 browser bundle and MIT license in `public/vendor`. The app serves the library from the same origin.
 
 ## Deploy behind Authentik
 
@@ -31,6 +48,22 @@ Route machine traffic under `/api/` to the backend while retaining the `Authoriz
 [Authentik Proxy provider setup](https://docs.goauthentik.io/add-secure-apps/providers/proxy/create-proxy-provider/) · [Authentik path matching advisory](https://docs.goauthentik.io/security/cves/GHSA-j3px-vjgh-6p6f/)
 
 The OCibox deployment uses `docker compose -f compose.yaml -f deploy/ocibox-compose.yaml up -d --build` with the API token injected from 1Password. The ingress routes `/api/*` and `/openapi.json` to the Bearer gate and sends browser pages and `/ui/*` to the Authentik outpost.
+
+### Automatic deployment on OCibox
+
+The user-level `yarisu-deploy.timer` checks GitHub `main` every two minutes. It fetches into a separate Git mirror and builds that revision. The deployer runs the Python tests, verifies an online SQLite backup, and restarts only the Yarisu app service using the running container's settings. It checks container health and reads the dashboard through the production ingress. If verification fails after the switch, it restores the prior image and flags that revision for review.
+
+OCibox already has a running Compose project and a user systemd session with lingering enabled. Install or refresh the runner and units on that host from a checkout of the desired revision:
+
+```sh
+install -Dm700 deploy/auto_deploy.py ~/.local/lib/yarisu/auto_deploy.py
+install -Dm644 deploy/yarisu-deploy.service ~/.config/systemd/user/yarisu-deploy.service
+install -Dm644 deploy/yarisu-deploy.timer ~/.config/systemd/user/yarisu-deploy.timer
+systemctl --user daemon-reload
+systemctl --user enable --now yarisu-deploy.timer
+```
+
+Check recent runs with `journalctl --user -u yarisu-deploy.service -n 50`. The timer deploys the app image. Changes to the host's Compose or ingress configuration are applied separately. The live database and its deployment backups stay in the mounted SQLite volume.
 
 ## Connect Gemini or a ChatGPT dot
 
@@ -66,6 +99,8 @@ Paperless-ngx can send the document ID from a workflow on documents tagged `yari
 
 Send structured OBD2 data to `POST /api/telemetry`, or upload a CSV from the **Telemetry** tab. Use one snapshot per row with an absolute timestamp and the OpenAPI field names. Include a timezone offset when available. The importer interprets timestamps without an offset as UTC. Torque Pro track logs with a **Device Time** column are supported. Convert Car Scanner exports with relative **SECONDS / PID / VALUE** columns to timestamped rows using the recording's start time. Preserve the units in the OpenAPI contract when mapping custom Toyota PIDs. [Torque track log example](https://torque-bhp.com/community/main-forum/not-all-tracks-available-in-map-view/) · [Car Scanner export formats](https://obd2pid.com/apps)
 
-The blended fuel cost uses the spend on both fuels and the odometer span of the recorded fill-ups inside the selected window. It needs two distinct odometer readings. Per-fuel efficiency uses consecutive full fills of that fuel and includes any partial fills between them.
+The blended fuel cost uses GPL and petrol purchases matched to odometer distance inside the selected window. The opening fill-ups establish the starting odometer. Their cost counts toward spending totals, while later fill-ups contribute to the rate. A gap of more than 90 days between fill-ups or a drop in the odometer starts a new stretch.
+
+Per-fuel consumption uses full-to-full fills of the same fuel, including partial fills, and reports litres per 100 km of vehicle travel. A gap of more than 90 days between records for that fuel starts a new stretch. Fill-ups with the same fuel, date, odometer, litres and total paid (to two decimals) count once in analytics and remain visible in the history.
 
 Use **Settings** to download a full JSON backup and restore it into another instance. Restore replaces the saved vehicle records. Store the file somewhere private. Runtime credentials are supplied separately. The default backup size limit is 50 MiB. For larger databases, set `YARISU_MAX_BACKUP_BYTES` and configure the reverse proxy to accept the resulting upload size.

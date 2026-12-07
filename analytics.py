@@ -10,8 +10,11 @@ import calendar
 import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
+
+
+MAX_FUEL_GAP = timedelta(days=90)
 
 
 def _date(value: Any) -> date | None:
@@ -110,117 +113,121 @@ def _fractional_months(start: date, end: date) -> float:
     return whole + (end - low).days / max(1, (high - low).days)
 
 
+def _fuel_type(row):
+    return str(row.get("fuel_type", row.get("fuel", ""))).strip().lower()
+
+
+def _fuel_odometer(row):
+    return _num(row, "odometer_km", "odometer")
+
+
+def _fuel_order(row):
+    odometer = _fuel_odometer(row)
+    return (
+        _date(row.get("date")) or date.min,
+        odometer if odometer is not None else -1,
+        _num(row, "id") or 0,
+    )
+
+
+def _unique_fuel(rows):
+    """Keep one record per matching receipt, in chronological/odometer order."""
+    unique, duplicates = [], []
+    seen = set()
+    for row in sorted(rows, key=_fuel_order):
+        day, odometer, _ = _fuel_order(row)
+        litres = _num(row, "litres", "liters")
+        total = _num(row, "total_eur", "total", "cost_eur")
+        if (
+            day != date.min and odometer >= 0 and litres is not None and total is not None
+        ):
+            receipt = (
+                _fuel_type(row), day, odometer, round(litres, 2), round(total, 2)
+            )
+            if receipt in seen:
+                if row.get("id") is not None:
+                    duplicates.append(row["id"])
+                continue
+            seen.add(receipt)
+        unique.append(row)
+    return unique, duplicates
+
+
+def _fuel_metrics(rows, cutoff, current):
+    intervals = {"gpl": [], "petrol": []}
+    previous = {}
+    pending = defaultdict(list)
+    for row in rows:
+        day = _date(row.get("date"))
+        fuel = _fuel_type(row)
+        if day is None or day > current or fuel not in intervals:
+            continue
+        odometer = _fuel_odometer(row)
+        litres = _num(row, "litres", "liters")
+        full = row.get("is_full", row.get("full_tank", False))
+        if isinstance(full, str):
+            full = full.strip().lower() in {"1", "true", "yes", "on"}
+        chain = pending[fuel]
+        if chain:
+            last_day, last_km, _ = chain[-1]
+            if day - last_day > MAX_FUEL_GAP or odometer is None or odometer < last_km:
+                previous.pop(fuel, None)
+                chain.clear()
+        if odometer is None or litres is None or litres <= 0:
+            previous.pop(fuel, None)
+            chain.clear()
+            continue
+        chain.append((day, odometer, row))
+        if not full:
+            continue
+
+        start = previous.get(fuel)
+        if start is not None and odometer > start[1] and day >= cutoff:
+            segment = [entry for _, _, entry in chain[1:]]
+            sum_l = sum(_num(entry, "litres", "liters") for entry in segment)
+            sum_eur = sum(
+                _num(entry, "total_eur", "total", "cost_eur") or 0
+                for entry in segment
+            )
+            dist = odometer - start[1]
+            intervals[fuel].append({
+                "start_date": start[2].get("date"),
+                "end_date": row.get("date"),
+                "end_record_id": row.get("id"),
+                "start_odometer_km": start[1],
+                "end_odometer_km": odometer,
+                "distance_km": dist,
+                "litres": sum_l,
+                "cost_eur": sum_eur,
+                "l_per_100km": sum_l / dist * 100,
+                "km_per_litre": dist / sum_l,
+            })
+        previous[fuel] = chain[-1]
+        chain[:] = [chain[-1]]
+
+    result = {}
+    for fuel, runs in intervals.items():
+        distance = sum(run["distance_km"] for run in runs)
+        litres = sum(run["litres"] for run in runs)
+        result[fuel] = {
+            "intervals": runs,
+            "latest": runs[-1] if runs else None,
+            "average_l_per_100km": litres / distance * 100 if distance else None,
+            "average_km_per_litre": distance / litres if litres else None,
+        }
+    return result
+
+
 def fuel_metrics(
     records: Iterable[Mapping[str, Any]],
     window_days: int | None = None,
     today: date | str | None = None,
 ) -> dict[str, Any]:
-    """Compute consumption between same-fuel full tanks, including partial fills.
-
-    Partial records are accumulated after the previous full tank and belong to
-    the interval ending at the next full tank. An initial partial sequence is
-    intentionally excluded because its starting tank level is unknown.
-    """
-    rows = [dict(r) for r in records]
-    if window_days is not None:
-        current = _date(today) or date.today()
-        cutoff = current.fromordinal(current.toordinal() - window_days)
-        # Calculate against full history so partial fills before the window are
-        # retained, then expose only intervals that ended within the window.
-    else:
-        cutoff = None
-    ordered = sorted(rows, key=lambda r: (str(r.get("date", "")), _num(r, "id") or 0))
-    per_fuel: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    pending: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
-    previous: dict[str, Mapping[str, Any]] = {}
-    for row in ordered:
-        fuel = str(row.get("fuel_type", row.get("fuel", ""))).lower()
-        if fuel not in ("gpl", "petrol"):
-            continue
-        litres = _num(row, "litres", "liters")
-        full = row.get("is_full", row.get("full_tank", False))
-        if isinstance(full, str):
-            full = full.strip().lower() in {"1", "true", "yes", "on"}
-        if bool(full):
-            start = previous.get(fuel)
-            if start is not None:
-                start_km, end_km = (
-                    _num(start, "odometer_km", "odometer"),
-                    _num(row, "odometer_km", "odometer"),
-                )
-                segment = [*pending[fuel], row]
-                sum_l = sum(
-                    x
-                    for x in (_num(x, "litres", "liters") for x in segment)
-                    if x is not None
-                )
-                sum_eur = sum(
-                    x
-                    for x in (
-                        _num(x, "total_eur", "total", "cost_eur") for x in segment
-                    )
-                    if x is not None
-                )
-                dist = (
-                    end_km - start_km
-                    if start_km is not None and end_km is not None
-                    else None
-                )
-                if dist is not None and dist > 0 and sum_l > 0:
-                    per_fuel[fuel].append(
-                        {
-                            "start_date": start.get("date"),
-                            "end_date": row.get("date"),
-                            "start_odometer_km": start_km,
-                            "end_odometer_km": end_km,
-                            "distance_km": dist,
-                            "litres": sum_l,
-                            "cost_eur": sum_eur,
-                            "l_per_100km": sum_l / dist * 100,
-                            "km_per_litre": dist / sum_l,
-                        }
-                    )
-            previous[fuel] = row
-            pending[fuel] = []
-        elif litres is not None:
-            pending[fuel].append(row)
-    return {
-        fuel: {
-            "intervals": intervals,
-            "latest": intervals[-1] if intervals else None,
-            "average_l_per_100km": (
-                sum(x["l_per_100km"] for x in intervals) / len(intervals)
-            )
-            if intervals
-            else None,
-            "average_km_per_litre": (
-                sum(x["km_per_litre"] for x in intervals) / len(intervals)
-            )
-            if intervals
-            else None,
-        }
-        for fuel, intervals in (
-            (
-                fuel,
-                [
-                    x
-                    for x in intervals
-                    if cutoff is None
-                    or (_date(x.get("end_date")) or date.min) >= cutoff
-                ],
-            )
-            for fuel, intervals in per_fuel.items()
-        )
-    } | {
-        fuel: {
-            "intervals": [],
-            "latest": None,
-            "average_l_per_100km": None,
-            "average_km_per_litre": None,
-        }
-        for fuel in ("gpl", "petrol")
-        if fuel not in per_fuel
-    }
+    """Measure same-fuel full-to-full runs, including intervening partial fills."""
+    current = _date(today) or date.today()
+    cutoff = current - timedelta(days=window_days) if window_days is not None else date.min
+    unique, _ = _unique_fuel(records)
+    return _fuel_metrics(unique, cutoff, current)
 
 
 def spend_series(
@@ -265,35 +272,34 @@ def blended_cost(
     days: int | None = None,
     today: date | str | None = None,
 ) -> dict[str, Any]:
-    """Calculate blended fuel EUR/100 km using odometer span in a date window.
+    """Calculate blended fuel cost using recorded distances and matched spend."""
+    unique, _ = _unique_fuel(fuel_records)
+    return _blended_cost(unique, days, _date(today) or date.today())
 
-    Fuel spend is summed in the selected window; distance is the span between
-    the earliest/latest odometer observations in that window. Returns null
-    cost when distance cannot be inferred.
-    """
-    today_date = _date(today) or date.today()
-    rows = [
-        dict(r)
-        for r in fuel_records
-        if _date(r.get("date"))
-        and _date(r.get("date")) <= today_date
-        and (
-            days is None
-            or (
-                _date(r.get("date"))
-                >= today_date.fromordinal(today_date.toordinal() - days)
-            )
-        )
-    ]
-    spend = sum((_num(r, "total_eur", "total", "cost_eur") or 0) for r in rows)
-    observations = sorted(
-        k for r in rows if (k := _num(r, "odometer_km", "odometer")) is not None
-    )
-    distance = observations[-1] - observations[0] if len(observations) > 1 else 0.0
+
+def _blended_cost(rows, days, today):
+    cutoff = today - timedelta(days=days) if days is not None else date.min
+    spend = matched_spend = distance = 0.0
+    last_day = last_km = opening_km = None
+    for row in rows:
+        day = _date(row.get("date"))
+        if day is None or not cutoff <= day <= today:
+            continue
+        amount = _num(row, "total_eur", "total", "cost_eur") or 0
+        spend += amount
+        km = _fuel_odometer(row)
+        if km is None:
+            continue
+        if last_day is None or day - last_day > MAX_FUEL_GAP or km < last_km:
+            opening_km = km
+        elif km > opening_km:
+            distance += km - last_km
+            matched_spend += amount
+        last_day, last_km = day, km
     return {
         "spend_eur": round(spend, 2),
         "distance_km": distance,
-        "eur_per_100km": round(spend / distance * 100, 2) if distance > 0 else None,
+        "eur_per_100km": round(matched_spend / distance * 100, 2) if distance else None,
     }
 
 
@@ -302,24 +308,38 @@ def analytics_payload(
     service_records: Iterable[Mapping[str, Any]] = (),
     today: date | str | None = None,
 ) -> dict[str, Any]:
-    fuels, services = list(fuel_records), list(service_records)
+    current = _date(today) or date.today()
+    unique, duplicates = _unique_fuel(fuel_records)
+    fuels = [r for r in unique if (day := _date(r.get("date"))) and day <= current]
+    services = list(service_records)
     chart = spend_series(fuels, services)
-    consumption = fuel_metrics(fuels)
-    blended = {
-        "30d": blended_cost(fuels, 30, today),
-        "90d": blended_cost(fuels, 90, today),
-        "all_time": blended_cost(fuels, None, today),
-    }
-    trend_dates = sorted({_date(r.get("date")) for r in fuels if _date(r.get("date"))})
+    consumption = _fuel_metrics(fuels, date.min, current)
+    windows = {"30d": 30, "90d": 90, "all_time": None}
+    blended = {key: _blended_cost(fuels, days, current) for key, days in windows.items()}
+    trend_dates = sorted({_date(r.get("date")) for r in fuels})
     blended_trend = [
-        {"date": d.isoformat(), **blended_cost(fuels, 30, d)} for d in trend_dates
+        {"date": d.isoformat(), **_blended_cost(fuels, 30, d)} for d in trend_dates
     ]
+    monthly_by_window = {}
+    for key, days in windows.items():
+        cutoff = current - timedelta(days=days) if days is not None else date.min
+        monthly_by_window[key] = spend_series(
+            (r for r in fuels if _date(r["date"]) >= cutoff),
+            (
+                r for r in services
+                if (day := _date(r.get("date") or r.get("service_date")))
+                and cutoff <= day <= current
+            ),
+        )["monthly"]
     return {
+        "as_of_date": current.isoformat(),
+        "duplicate_fuel_ids": duplicates,
         "consumption": consumption,
         "spend": chart,
         "blended_cost": blended,
         "series": {
             "monthly_spend": chart["monthly"],
+            "monthly_spend_by_window": monthly_by_window,
             "yearly_spend": chart["yearly"],
             "blended_cost": blended_trend,
             "gpl_consumption": consumption["gpl"]["intervals"],
@@ -367,6 +387,8 @@ def maintenance_status(
         )
     )
     result["last_service"] = dict(latest) if latest is not None else None
+    result["last_service_odometer_km"] = baseline.get("odometer_km")
+    result["last_service_odometer_date"] = distance.get("date") if distance else None
     return result
 
 

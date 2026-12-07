@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GitHub main for Yarisu deployments
+
+[Timer]
+OnCalendar=*-*-* *:00/2:00
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

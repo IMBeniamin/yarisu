@@ -1,0 +1,7 @@
+[Unit]
+Description=Deploy Yarisu from GitHub main
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/lib/yarisu/auto_deploy.py
+TimeoutStartSec=15min
