@@ -49,7 +49,7 @@ Route machine traffic under `/api/` to the backend while retaining the `Authoriz
 
 ### OCibox Git deployments
 
-Portainer manages the `yarisu-app` stack from this repository's `main` branch using [deploy/portainer.compose.yaml](deploy/portainer.compose.yaml). GitOps polling rebuilds the app when the branch changes. The stack attaches to the existing proxy network and private `yarisu_data` volume. The existing ingress continues to handle Authentik and API routing.
+Portainer manages the `yarisu-app` stack from this repository's `main` branch using [deploy/portainer.compose.yaml](deploy/portainer.compose.yaml). The `yarisu` GitOps source polls every minute. When `main` changes, Portainer rebuilds the app and runs its regression tests as part of the image build. The stack attaches to the existing proxy network and private `yarisu_data` volume. The existing ingress continues to handle Authentik and API routing.
 
 Set `YARISU_API_TOKEN` and `YARISU_MCP_TOKEN` in the Portainer stack environment. The Git repository contains the Compose configuration and application code. SQLite data and backups stay on the host.
 
