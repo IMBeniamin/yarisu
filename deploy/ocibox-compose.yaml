@@ -2,6 +2,8 @@ services:
   yarisu:
     environment:
       PAPERLESS_BASE_URL: https://docs.imben.co
+      YARISU_MCP_ORIGIN: https://yarisu.imben.co
+      YARISU_MCP_IDENTITY: https://auth.imben.co
 
   ingress:
     image: nginxinc/nginx-unprivileged:1.31-alpine

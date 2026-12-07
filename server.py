@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import csv
 import json
 import os
@@ -14,9 +16,11 @@ from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
+from http.client import HTTPSConnection, HTTPException
 
 import db
 import analytics
+import mcp_tools
 import telemetry
 
 API_TOKEN = os.environ.get("YARISU_API_TOKEN", "")
@@ -28,6 +32,12 @@ DEV_AUTH_BYPASS = os.environ.get("YARISU_DEV_AUTH_BYPASS", "0").lower() in (
 )
 PAPERLESS_BASE_URL = os.environ.get("PAPERLESS_BASE_URL", "").rstrip("/")
 MAX_BACKUP_BYTES = int(os.environ.get("YARISU_MAX_BACKUP_BYTES", str(50 * 1024 * 1024)))
+MCP_ORIGIN = os.environ.get("YARISU_MCP_ORIGIN", "").rstrip("/")
+MCP_RESOURCE = MCP_ORIGIN + "/mcp"
+MCP_IDENTITY = os.environ.get("YARISU_MCP_IDENTITY", "").rstrip("/")
+RESOURCE_METADATA = "/.well-known/oauth-protected-resource"
+AUTH_METADATA = "/.well-known/oauth-authorization-server"
+MCP_CLIENT_ORIGINS = {"https://gemini.google.com", "https://chatgpt.com", MCP_ORIGIN}
 
 
 class Problem(Exception):
@@ -327,12 +337,14 @@ class Handler(BaseHTTPRequestHandler):
         super().setup()
         self.connection.settimeout(30)
 
-    def send_json(self, status, value):
+    def send_json(self, status, value, headers=None):
         data = json_bytes(value)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(data)
 
@@ -418,6 +430,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             parsed = urlparse(self.path)
             path = parsed.path.rstrip("/") or "/"
+            if (
+                MCP_ORIGIN
+                and MCP_IDENTITY
+                and path
+                in {
+                    "/mcp",
+                    RESOURCE_METADATA,
+                    RESOURCE_METADATA + "/mcp",
+                    AUTH_METADATA,
+                }
+            ):
+                return self.mcp_request(path)
             if path == "/healthz":
                 return self.send_json(200, {"status": "ok"})
             api = path.startswith("/api/")
@@ -462,6 +486,189 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             self.log_error("request failed: %s", e)
             self.send_json(500, {"error": "internal server error"})
+
+    def mcp_request(self, path):
+        if path != "/mcp":
+            if self.command != "GET":
+                return self.send_json(
+                    405, {"error": "method not allowed"}, {"Allow": "GET"}
+                )
+            if path == AUTH_METADATA:
+                return self.send_json(
+                    200,
+                    {
+                        "issuer": MCP_ORIGIN,
+                        "authorization_endpoint": MCP_IDENTITY
+                        + "/application/o/authorize/",
+                        "token_endpoint": MCP_IDENTITY + "/application/o/token/",
+                        "revocation_endpoint": MCP_IDENTITY + "/application/o/revoke/",
+                        "response_types_supported": ["code"],
+                        "grant_types_supported": [
+                            "authorization_code",
+                            "refresh_token",
+                        ],
+                        "code_challenge_methods_supported": ["S256"],
+                        "token_endpoint_auth_methods_supported": [
+                            "client_secret_post",
+                            "client_secret_basic",
+                        ],
+                        "scopes_supported": ["openid", "offline_access"],
+                    },
+                )
+            return self.send_json(
+                200,
+                {
+                    "resource": MCP_RESOURCE,
+                    "authorization_servers": [MCP_ORIGIN],
+                    "scopes_supported": ["openid", "offline_access"],
+                    "bearer_methods_supported": ["header"],
+                    "resource_name": "Yarisu",
+                },
+            )
+
+        origin = self.headers.get("Origin")
+        if origin and origin not in MCP_CLIENT_ORIGINS:
+            raise Problem(403, "invalid origin")
+        if self.command == "OPTIONS":
+            return self.send_empty(204, self.mcp_cors_headers(origin))
+        headers = self.mcp_cors_headers(origin)
+        if not self.mcp_authorized():
+            headers["WWW-Authenticate"] = (
+                f'Bearer resource_metadata="{MCP_ORIGIN}{RESOURCE_METADATA}/mcp", scope="openid"'
+            )
+            return self.send_json(
+                401, {"error": "OAuth access token required"}, headers
+            )
+        if self.command != "POST":
+            headers["Allow"] = "POST"
+            return self.send_empty(405, headers)
+        try:
+            request = self.body(max_size=250_000)
+        except Problem as error:
+            if error.message != "invalid JSON":
+                raise
+            return self.send_json(
+                400,
+                {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32700, "message": "Parse error"},
+                },
+                headers,
+            )
+        status, response = mcp_tools.handle(request, self.mcp_tool)
+        if response is None:
+            return self.send_empty(status, headers)
+        return self.send_json(status, response, headers)
+
+    def do_OPTIONS(self):
+        if urlparse(self.path).path.rstrip("/") == "/mcp":
+            self.dispatch()
+        else:
+            self.send_empty(405, {})
+
+    def send_empty(self, status, headers):
+        self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        for key, value in headers.items():
+            self.send_header(key, value)
+        self.end_headers()
+
+    def mcp_cors_headers(self, origin):
+        if not origin:
+            return {}
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Methods": "POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type, MCP-Protocol-Version",
+            "Access-Control-Expose-Headers": "WWW-Authenticate",
+            "Vary": "Origin",
+        }
+
+    def mcp_authorized(self):
+        scheme, _, token = self.headers.get("Authorization", "").partition(" ")
+        if (
+            scheme.lower() != "bearer"
+            or len(token) > 8192
+            or not re.fullmatch(
+                r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", token
+            )
+        ):
+            return False
+        try:
+            encoded = token.split(".")[1]
+            token_payload = json.loads(
+                base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+            )
+        except (binascii.Error, ValueError):
+            return False
+        # Inspect the untrusted envelope only to filter out unrelated tokens.
+        # Authentik verifies the full token and evaluates current membership.
+        if not isinstance(token_payload, dict) or token_payload.get("iss") != (
+            MCP_IDENTITY + "/application/o/yarisu-mcp/"
+        ):
+            return False
+        identity = urlparse(MCP_IDENTITY)
+        if identity.scheme != "https" or not identity.hostname:
+            raise Problem(503, "identity provider unavailable")
+        connection = HTTPSConnection(identity.hostname, identity.port, timeout=5)
+        try:
+            connection.request(
+                "GET",
+                "/application/o/userinfo/",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/json",
+                },
+            )
+            response = connection.getresponse()
+            if response.status in (400, 401, 403):
+                return False
+            if response.status != 200:
+                raise Problem(503, "identity provider unavailable")
+            claims = json.loads(response.read(65536))
+        except (OSError, HTTPException, ValueError) as error:
+            raise Problem(503, "identity provider unavailable") from error
+        finally:
+            connection.close()
+        return (
+            isinstance(claims, dict)
+            and bool(claims.get("sub"))
+            and claims.get("yarisu_mcp_resource") == MCP_RESOURCE
+        )
+
+    def mcp_tool(self, action, arguments):
+        from contextlib import closing
+
+        with closing(db.connect()) as conn, conn:
+            if action == "get_vehicle":
+                return present(
+                    conn.execute(
+                        "SELECT name, model, odometer_km, gpl_tank_litres, petrol_tank_litres FROM vehicle WHERE id=1"
+                    ).fetchone()
+                )
+            if action == "list_items":
+                return [
+                    present(row)
+                    for row in conn.execute(
+                        "SELECT id, name, category, interval_km, interval_months FROM maintenance_items ORDER BY name"
+                    )
+                ]
+            if action in ("list_fuel_records", "list_service_records"):
+                table = "fuel" if action == "list_fuel_records" else "services"
+                limit = min(50, integer(arguments.get("limit", 10), "limit", minimum=1))
+                return self.list_rows(conn, table, "date DESC,id DESC", limit)
+            if action in ("submit_services", "submit_fuel"):
+                rows = arguments if isinstance(arguments, list) else [arguments]
+                return self.create_records(
+                    conn, action.removeprefix("submit_"), rows, True
+                )
+            if action == "record_odometer":
+                km = integer(arguments.get("odometer_km"), "odometer_km")
+                raise_odometer(conn, km)
+                return {"odometer_km": current_odometer(conn)}
+        raise Problem(400, "unknown tool")
 
     def route(self, conn, route, query):
         if route == "/data" and self.command == "GET":
@@ -653,76 +860,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.command != "POST":
                 raise Problem(405, "method not allowed")
             obj = self.body()
-            if not bulk and not isinstance(obj, dict):
-                raise Problem(400, "record must be an object")
-            if bulk and not isinstance(obj, (dict, list)):
-                raise Problem(400, "bulk body must be an object or array")
-            objects = (
-                obj
-                if bulk and isinstance(obj, list)
-                else obj.get("records")
-                if bulk and isinstance(obj, dict)
-                else [obj]
-            )
-            if not isinstance(objects, list) or len(objects) > 500:
-                raise Problem(400, "bulk body must contain up to 500 records")
-            out = []
-            for one in objects:
-                if not isinstance(one, dict):
-                    raise Problem(400, "each record must be an object")
-                if table == "fuel":
-                    if set(one) - {
-                        "fuel_type",
-                        "date",
-                        "odometer_km",
-                        "litres",
-                        "total_eur",
-                        "unit_price_eur",
-                        "full_tank",
-                        "notes",
-                        "external_id",
-                        "needs_review",
-                        "paperless_doc_id",
-                    }:
-                        raise Problem(400, "unsupported fuel record field")
-                    data = fuel_values(one)
-                else:
-                    if set(one) - {
-                        "item_id",
-                        "item_name",
-                        "date",
-                        "odometer_km",
-                        "cost_eur",
-                        "notes",
-                        "external_id",
-                        "needs_review",
-                        "paperless_doc_id",
-                    }:
-                        raise Problem(400, "unsupported service record field")
-                    enriched = dict(one)
-                    if enriched.get("item_id") and not enriched.get("item_name"):
-                        item = conn.execute(
-                            "SELECT name FROM maintenance_items WHERE id=?",
-                            (enriched["item_id"],),
-                        ).fetchone()
-                        if not item:
-                            raise Problem(
-                                400, "item_id does not identify a maintenance item"
-                            )
-                        enriched["item_name"] = item[0]
-                    if enriched.get("item_name") and not enriched.get("item_id"):
-                        item = conn.execute(
-                            "SELECT id FROM maintenance_items WHERE name=?",
-                            (enriched["item_name"],),
-                        ).fetchone()
-                        if item:
-                            enriched["item_id"] = item[0]
-                    data = service_values(enriched)
-                row = insert_idempotent(conn, table, data)
-                out.append(row)
-                if row.get("odometer_km") is not None:
-                    raise_odometer(conn, row["odometer_km"])
-            return ({"records": out, "count": len(out)} if bulk else out[0]), 201
+            return self.create_records(conn, table, obj, bulk), 201
         match = re.fullmatch(rf"/{table}/(\d+)", route)
         if not match:
             raise Problem(404, "route not found")
@@ -841,6 +979,78 @@ class Handler(BaseHTTPRequestHandler):
             raise_odometer(conn, row.get("odometer_km"))
             return row, 200
         raise Problem(405, "method not allowed")
+
+    def create_records(self, conn, table, obj, bulk):
+        if not bulk and not isinstance(obj, dict):
+            raise Problem(400, "record must be an object")
+        if bulk and not isinstance(obj, (dict, list)):
+            raise Problem(400, "bulk body must be an object or array")
+        objects = (
+            obj
+            if bulk and isinstance(obj, list)
+            else obj.get("records")
+            if bulk and isinstance(obj, dict)
+            else [obj]
+        )
+        if not isinstance(objects, list) or len(objects) > 500:
+            raise Problem(400, "bulk body must contain up to 500 records")
+        out = []
+        for one in objects:
+            if not isinstance(one, dict):
+                raise Problem(400, "each record must be an object")
+            if table == "fuel":
+                if set(one) - {
+                    "fuel_type",
+                    "date",
+                    "odometer_km",
+                    "litres",
+                    "total_eur",
+                    "unit_price_eur",
+                    "full_tank",
+                    "notes",
+                    "external_id",
+                    "needs_review",
+                    "paperless_doc_id",
+                }:
+                    raise Problem(400, "unsupported fuel record field")
+                data = fuel_values(one)
+            else:
+                if set(one) - {
+                    "item_id",
+                    "item_name",
+                    "date",
+                    "odometer_km",
+                    "cost_eur",
+                    "notes",
+                    "external_id",
+                    "needs_review",
+                    "paperless_doc_id",
+                }:
+                    raise Problem(400, "unsupported service record field")
+                enriched = dict(one)
+                if enriched.get("item_id") and not enriched.get("item_name"):
+                    item = conn.execute(
+                        "SELECT name FROM maintenance_items WHERE id=?",
+                        (enriched["item_id"],),
+                    ).fetchone()
+                    if not item:
+                        raise Problem(
+                            400, "item_id does not identify a maintenance item"
+                        )
+                    enriched["item_name"] = item[0]
+                if enriched.get("item_name") and not enriched.get("item_id"):
+                    item = conn.execute(
+                        "SELECT id FROM maintenance_items WHERE name=?",
+                        (enriched["item_name"],),
+                    ).fetchone()
+                    if item:
+                        enriched["item_id"] = item[0]
+                data = service_values(enriched)
+            row = insert_idempotent(conn, table, data)
+            out.append(row)
+            if row.get("odometer_km") is not None:
+                raise_odometer(conn, row["odometer_km"])
+        return {"records": out, "count": len(out)} if bulk else out[0]
 
     def telemetry_route(self, conn, route):
         if route == "/telemetry/csv":

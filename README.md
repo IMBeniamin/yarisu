@@ -2,7 +2,7 @@
 
 Single-vehicle maintenance, GPL and petrol costs, Paperless invoice links, and OBD2 telemetry for a 2021 Toyota Yaris Hybrid. The app uses Python 3.12 and SQLite. There are no Python dependencies to install or browser bundles to build.
 
-The live app is at [yarus.imben.co](https://yarus.imben.co). Sign in through Authentik for the dashboard. Machine clients use a Bearer token on the same hostname.
+The live app is at [yarisu.imben.co](https://yarisu.imben.co). Sign in through Authentik for the dashboard. Machine clients use a Bearer token on the same hostname.
 
 ## Run locally
 
@@ -31,6 +31,14 @@ Route machine traffic under `/api/` to the backend while retaining the `Authoriz
 [Authentik Proxy provider setup](https://docs.goauthentik.io/add-secure-apps/providers/proxy/create-proxy-provider/) · [Authentik path matching advisory](https://docs.goauthentik.io/security/cves/GHSA-j3px-vjgh-6p6f/)
 
 The OCibox deployment uses `docker compose -f compose.yaml -f deploy/ocibox-compose.yaml up -d --build` with the API token injected from 1Password. The ingress routes `/api/*` and `/openapi.json` to the Bearer gate and sends browser pages and `/ui/*` to the Authentik outpost.
+
+## Connect Gemini or a ChatGPT dot
+
+The remote MCP endpoint is `https://yarisu.imben.co/mcp`. In Gemini Developer Mode, add a custom connected app with the URL, client ID `yarisu-mcp`, and the credential in the 1Password item `ocibox-yarisu-mcp-oauth`. Sign in with Authentik when prompted. Upload the photos to Gemini and ask it to log the readable records through Yarisu. Fuel and service submissions are flagged for review.
+
+On an eligible ChatGPT workspace, add the same endpoint as a custom MCP plugin with OAuth and install it. In your dot profile under **Customize → Plugins**, grant it access to the Yarisu plugin if it appears. Workspace and plan permissions control tool availability and writes.
+
+[Gemini Developer Mode](https://gemini.google.com/devmode) · [Connect an MCP plugin to ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [Dot plugin permissions](https://help.openai.com/en/articles/20001529-dots-privacy-security-and-safety-faqs)
 
 ## Import records
 
