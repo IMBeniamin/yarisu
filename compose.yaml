@@ -1,0 +1,23 @@
+services:
+  yarisu:
+    build: .
+    restart: unless-stopped
+    environment:
+      YARISU_API_TOKEN: ${YARISU_API_TOKEN:?Set the Bearer API token before starting}
+      YARISU_AUTH_HEADER: ${YARISU_AUTH_HEADER:-X-authentik-username}
+      YARISU_MAX_BACKUP_BYTES: ${YARISU_MAX_BACKUP_BYTES:-52428800}
+      PAPERLESS_BASE_URL: ${PAPERLESS_BASE_URL:-}
+    volumes:
+      - data:/data
+    networks:
+      apps:
+        aliases:
+          - yarisu
+
+volumes:
+  data:
+
+networks:
+  apps:
+    external: true
+    name: ${YARISU_PROXY_NETWORK:-apps}

@@ -1,0 +1,1499 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "yarisu API",
+    "version": "1.0.0",
+    "description": "Private, single-vehicle API. Send a Bearer token with every machine request. All prices are EUR, distances kilometres, fuel volumes litres, and temperatures Celsius."
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/api/data": {
+      "get": {
+        "summary": "Read the combined vehicle dashboard",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vehicle": {
+      "get": {
+        "summary": "Read the vehicle and its odometer",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vehicle"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update the vehicle or odometer",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vehicle"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Vehicle"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/items": {
+      "get": {
+        "summary": "List maintenance item records",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Item"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a maintenance item",
+        "responses": {
+          "201": {
+            "description": "Created or existing record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Item"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/items/{id}": {
+      "patch": {
+        "summary": "Update a maintenance item",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemPatch"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Delete a maintenance item",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/services": {
+      "get": {
+        "summary": "List service records",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Service"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a service",
+        "responses": {
+          "201": {
+            "description": "Created or existing record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Service"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/services/{id}": {
+      "patch": {
+        "summary": "Update a service",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServicePatch"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Delete a service",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/services/bulk": {
+      "post": {
+        "summary": "Import up to 500 service records atomically",
+        "responses": {
+          "201": {
+            "description": "Created or existing record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Service"
+                      }
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Use one stable external_id per record to make retries safe.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Service"
+                    },
+                    "maxItems": 500
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "records": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/Service"
+                        },
+                        "maxItems": 500
+                      }
+                    },
+                    "required": [
+                      "records"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fuel": {
+      "get": {
+        "summary": "List fill-up records",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Fuel"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a fill-up",
+        "responses": {
+          "201": {
+            "description": "Created or existing record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fuel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Fuel"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fuel/{id}": {
+      "patch": {
+        "summary": "Update a fill-up",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fuel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FuelPatch"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Delete a fill-up",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/fuel/bulk": {
+      "post": {
+        "summary": "Import up to 500 fill-up records atomically",
+        "responses": {
+          "201": {
+            "description": "Created or existing record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Fuel"
+                      }
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Use one stable external_id per record to make retries safe.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Fuel"
+                    },
+                    "maxItems": 500
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "records": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/Fuel"
+                        },
+                        "maxItems": 500
+                      }
+                    },
+                    "required": [
+                      "records"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry": {
+      "get": {
+        "summary": "List recent OBD2 snapshots",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Telemetry"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Import an OBD2 snapshot",
+        "responses": {
+          "201": {
+            "description": "Created or existing record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Telemetry"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Telemetry"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry/csv": {
+      "post": {
+        "summary": "Import an OBD2 CSV export",
+        "responses": {
+          "201": {
+            "description": "Created or existing record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Telemetry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "summary": "Read settings",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update settings",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backup": {
+      "get": {
+        "summary": "Export the full database",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Atomically replace stored data with a full backup",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "restored": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Backup"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Fuel": {
+        "type": "object",
+        "properties": {
+          "fuel_type": {
+            "type": "string",
+            "enum": [
+              "GPL",
+              "PETROL"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "odometer_km": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "litres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "total_eur": {
+            "type": "number",
+            "minimum": 0
+          },
+          "unit_price_eur": {
+            "type": "number",
+            "minimum": 0
+          },
+          "full_tank": {
+            "type": "boolean",
+            "default": true
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Stable source row ID. A repeat returns the existing record."
+          },
+          "needs_review": {
+            "type": "boolean",
+            "default": false
+          },
+          "paperless_doc_id": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "description": "Positive Paperless document ID."
+          }
+        },
+        "required": [
+          "fuel_type",
+          "date",
+          "odometer_km"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "litres",
+              "total_eur"
+            ]
+          },
+          {
+            "required": [
+              "litres",
+              "unit_price_eur"
+            ]
+          },
+          {
+            "required": [
+              "total_eur",
+              "unit_price_eur"
+            ]
+          }
+        ]
+      },
+      "Service": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "item_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "odometer_km": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "cost_eur": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Stable source row ID. A repeat returns the existing record."
+          },
+          "needs_review": {
+            "type": "boolean",
+            "default": false
+          },
+          "paperless_doc_id": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "description": "Positive Paperless document ID."
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "item_id"
+            ]
+          },
+          {
+            "required": [
+              "item_name"
+            ]
+          }
+        ]
+      },
+      "Item": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 100,
+            "default": "OTHER",
+            "examples": [
+              "FLUID",
+              "CONSUMABLE",
+              "GPL",
+              "INSPECTION",
+              "LEGAL"
+            ]
+          },
+          "interval_km": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "interval_months": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Telemetry": {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 observation time, including timezone."
+          },
+          "odometer_km": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trip_distance_km": {
+            "type": "number",
+            "minimum": 0
+          },
+          "ltft_pct": {
+            "type": "number"
+          },
+          "stft_pct": {
+            "type": "number"
+          },
+          "aux_battery_v": {
+            "type": "number"
+          },
+          "coolant_temp_c": {
+            "type": "number"
+          },
+          "hv_soc_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "hv_temp_c": {
+            "type": "number"
+          },
+          "hv_soh_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "active_dtcs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pending_dtcs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Stable source row ID. A repeat returns the existing record."
+          }
+        },
+        "required": [
+          "timestamp"
+        ]
+      },
+      "Vehicle": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_km": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "gpl_tank_litres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "petrol_tank_litres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "paperless_base_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "HTTP or HTTPS web base URL for Paperless document links."
+          }
+        }
+      },
+      "Backup": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/Vehicle"
+          },
+          "maintenance_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Service"
+            }
+          },
+          "fuel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fuel"
+            }
+          },
+          "telemetry": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Telemetry"
+            }
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          }
+        },
+        "required": [
+          "version",
+          "vehicle",
+          "maintenance_items",
+          "services",
+          "fuel",
+          "telemetry",
+          "settings"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "FuelPatch": {
+        "type": "object",
+        "properties": {
+          "fuel_type": {
+            "type": "string",
+            "enum": [
+              "GPL",
+              "PETROL"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "odometer_km": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "litres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "total_eur": {
+            "type": "number",
+            "minimum": 0
+          },
+          "unit_price_eur": {
+            "type": "number",
+            "minimum": 0
+          },
+          "full_tank": {
+            "type": "boolean",
+            "default": true
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Stable source row ID. A repeat returns the existing record."
+          },
+          "needs_review": {
+            "type": "boolean",
+            "default": false
+          },
+          "paperless_doc_id": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "description": "Positive Paperless document ID."
+          }
+        }
+      },
+      "ServicePatch": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "item_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "odometer_km": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "cost_eur": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Stable source row ID. A repeat returns the existing record."
+          },
+          "needs_review": {
+            "type": "boolean",
+            "default": false
+          },
+          "paperless_doc_id": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "description": "Positive Paperless document ID."
+          }
+        }
+      },
+      "ItemPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 100,
+            "default": "OTHER",
+            "examples": [
+              "FLUID",
+              "CONSUMABLE",
+              "GPL",
+              "INSPECTION",
+              "LEGAL"
+            ]
+          },
+          "interval_km": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "interval_months": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

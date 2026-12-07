@@ -1,0 +1,112 @@
+{
+  "vehicle": {
+    "name": "2021 Toyota Yaris Hybrid",
+    "model": "XP210 · M15A-FXE",
+    "odometer_km": 177709,
+    "gpl_tank_litres": 36,
+    "petrol_tank_litres": 36,
+    "notes": "Odometer 177,709 km.\nOil and filter last logged at 161,209 km, 16,500 km ago and 1,500 km over the 15,000 km interval. The owner's baseline notes short-term driving while dipstick and coolant levels are OK, with oil and filter next.\nBoth tanks hold 36 L.\nOwner-supplied engine reference: 1.5 L three-cylinder M15A-FXE with multipoint port injection (no GDI), no balance shaft or accessory belts, electric water pump and A/C, electric intake VVT-iE, hydraulic exhaust VVT-i, hydraulic lash adjusters (HLAs), and 14.0:1 compression.\nOwner-supplied oil reference: 3.5–3.6 L of 0W-16 API SP / ILSAC GF-6B only. Never 5W-30.\nEGR cooler internal corrosion (TSB EG-00691T-TME). Check cold pink coolant monthly for a silent drop.\n35 Ah AGM 12 V auxiliary battery under the rear seat, noted as the leading breakdown cause for 2021 XP210s. Monitor resting voltage.\nVacuum the HV battery cooling intake mesh under the rear seat to prevent heat buildup.\nGPF benefits from steady or highway runs for passive regeneration. GPL produces less soot.\nHLAs can mask exhaust valve seat recession. Monitor LTFT for a lean GPL map and verify contributo benzina (petrol micro-injection) at sustained 3,500–4,000+ RPM.\nGPL plug interval 45,000–60,000 km instead of OEM 90,000 km for coil protection. Replace both GPL filters every 15,000–20,000 km.\nToyota Relax Plus reference: up to 15 years / 250,000 km, reactivated on official service. Wheel bearings capped at 160,000 km, already passed. GPL-caused faults excluded. Reference coverage includes inverter, e-CVT, ABS/brake actuator, and electric A/C.\nToyota Battery Care reference: up to 15 years / 250,000 km through a dealer Hybrid Health Check."
+  },
+  "maintenance_items": [
+    {
+      "name": "Engine Oil & Filter",
+      "category": "FLUID",
+      "interval_km": 15000,
+      "interval_months": 12,
+      "notes": "3.5–3.6 L 0W-16 API SP / ILSAC GF-6B. Last done at 161,209 km."
+    },
+    {
+      "name": "Dipstick & Coolant Check",
+      "category": "INSPECTION",
+      "interval_km": null,
+      "interval_months": 1,
+      "notes": "Check cold pink coolant for EGR cooler drop, TSB EG-00691T-TME."
+    },
+    {
+      "name": "GPL Filters (Gas + Liquid)",
+      "category": "GPL",
+      "interval_km": 20000,
+      "interval_months": 12,
+      "notes": "Gas-phase and liquid-phase filters."
+    },
+    {
+      "name": "Iridium Spark Plugs",
+      "category": "CONSUMABLE",
+      "interval_km": 50000,
+      "interval_months": null,
+      "notes": "Shortened from 90,000 km OEM interval for GPL coil protection."
+    },
+    {
+      "name": "Engine Air Filter",
+      "category": "CONSUMABLE",
+      "interval_km": 30000,
+      "interval_months": 24,
+      "notes": ""
+    },
+    {
+      "name": "Cabin + HV Battery Mesh Filter",
+      "category": "CONSUMABLE",
+      "interval_km": 15000,
+      "interval_months": 12,
+      "notes": "Vacuum rear-seat HV intake mesh."
+    },
+    {
+      "name": "Brake Fluid (DOT 4)",
+      "category": "FLUID",
+      "interval_km": 30000,
+      "interval_months": 24,
+      "notes": ""
+    },
+    {
+      "name": "Engine & Inverter Coolant",
+      "category": "FLUID",
+      "interval_km": 90000,
+      "interval_months": null,
+      "notes": "Toyota S-LLC pink. First due at 150,000 km, verify past invoices."
+    },
+    {
+      "name": "e-CVT Transaxle Fluid",
+      "category": "FLUID",
+      "interval_km": 90000,
+      "interval_months": null,
+      "notes": "About 3.5 L Toyota ATF WS drain and fill, P910 transaxle."
+    },
+    {
+      "name": "12V Aux Battery (35Ah AGM)",
+      "category": "CONSUMABLE",
+      "interval_km": null,
+      "interval_months": 48,
+      "notes": "Under rear seat, monitor resting voltage."
+    },
+    {
+      "name": "Revisione Auto",
+      "category": "LEGAL",
+      "interval_km": null,
+      "interval_months": 24,
+      "notes": "Mandatory every two years after year four in Italy."
+    },
+    {
+      "name": "Sostituzione Bombola GPL",
+      "category": "LEGAL",
+      "interval_km": null,
+      "interval_months": 120,
+      "notes": "Mandatory every ten years from install date (ECE R67)."
+    },
+    {
+      "name": "Assicurazione / Bollo",
+      "category": "LEGAL",
+      "interval_km": null,
+      "interval_months": 12,
+      "notes": "Annual renewal."
+    }
+  ],
+  "services": [
+    {
+      "item_name": "Engine Oil & Filter",
+      "date": null,
+      "odometer_km": 161209,
+      "notes": "Owner's December 2026 baseline. Service date and cost unknown."
+    }
+  ],
+  "settings": {}
+}

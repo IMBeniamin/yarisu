@@ -1,0 +1,57 @@
+# yarisu
+
+Single-vehicle maintenance, GPL and petrol costs, Paperless invoice links, and OBD2 telemetry for a 2021 Toyota Yaris Hybrid. The app uses Python 3.12 and SQLite. There are no Python dependencies to install or browser bundles to build.
+
+## Run locally
+
+```sh
+YARISU_DEV_AUTH_BYPASS=1 python3 server.py
+```
+
+Open [localhost:8080](http://127.0.0.1:8080). The default server listens on loopback. A fresh database loads the December 2026 vehicle baseline and maintenance items from `seed.json`. Set `YARISU_DB_PATH` to use another database. Set `YARISU_API_TOKEN` to test the Bearer API locally.
+
+## Deploy behind Authentik
+
+Build and start the container with `docker compose up -d --build` on an isolated proxy network. The Compose service reaches the reverse proxy on the external Docker network `apps`. Set `YARISU_PROXY_NETWORK` for another network. The backend has no host-published port. The `data` volume holds the SQLite database.
+
+Supply configuration through the runtime environment:
+
+| Variable | Purpose |
+| --- | --- |
+| `YARISU_API_TOKEN` | Bearer key for machine requests. Keep it in the deployment secret store. |
+| `YARISU_AUTH_HEADER` | Trusted identity header from Authentik. Defaults to `X-authentik-username`. |
+| `PAPERLESS_BASE_URL` | Optional Paperless web origin or base URL, also editable in Settings. |
+
+Create an Authentik proxy application pointing to `http://yarisu:8080`, assign it to your outpost, and restrict it to the intended users. Configure the reverse proxy to strip client-supplied identity headers and let the Authentik outpost set them for authenticated users. Preserve the external host and scheme in the forwarded headers. Keep network access to the backend restricted to trusted services.
+
+Route machine traffic under `/api/` to the backend while retaining the `Authorization` header and HTTPS. If using the Authentik provider's Unauthenticated Paths to route machine traffic, use an outpost patched for GHSA-j3px-vjgh-6p6f before adding a path-prefix rule. The app checks the Bearer key independently. Protect the rest of the site through the outpost and leave `YARISU_DEV_AUTH_BYPASS` unset.
+
+[Authentik Proxy provider setup](https://docs.goauthentik.io/add-secure-apps/providers/proxy/create-proxy-provider/) · [Authentik path matching advisory](https://docs.goauthentik.io/security/cves/GHSA-j3px-vjgh-6p6f/)
+
+## Import records
+
+Fetch `/api/openapi.json` with the configured Bearer token to get the request schema. Use `POST /api/services/bulk` and `POST /api/fuel/bulk` for batches. Give each independent row a stable `external_id` so retries preserve the existing record. For one invoice covering several services, suffix the source ID with a stable service identifier and assign the cost to the first service or split it across services.
+
+```json
+{
+  "records": [
+    {
+      "item_name": "Engine Oil & Filter",
+      "date": "2026-12-07",
+      "odometer_km": 177709,
+      "cost_eur": 95.00,
+      "paperless_doc_id": 412,
+      "external_id": "paperless:412:oil-filter",
+      "needs_review": true
+    }
+  ]
+}
+```
+
+Paperless-ngx can send the document ID from a workflow on documents tagged `yaris`. An external agent fetches the extracted text via Paperless's API and sends normalized records containing that ID to yarisu. Records can be marked `needs_review` and confirmed in the browser. The stored document ID opens the invoice directly in Paperless.
+
+Send structured OBD2 data to `POST /api/telemetry`, or upload a CSV from the **Telemetry** tab. Use one snapshot per row with an absolute timestamp and the OpenAPI field names. Include a timezone offset when available. The importer interprets timestamps without an offset as UTC. Torque Pro track logs with a **Device Time** column are supported. Convert Car Scanner exports with relative **SECONDS / PID / VALUE** columns to timestamped rows using the recording's start time. Preserve the units in the OpenAPI contract when mapping custom Toyota PIDs. [Torque track log example](https://torque-bhp.com/community/main-forum/not-all-tracks-available-in-map-view/) · [Car Scanner export formats](https://obd2pid.com/apps)
+
+The blended fuel cost uses the spend on both fuels and the odometer span of the recorded fill-ups inside the selected window. It needs two distinct odometer readings. Per-fuel efficiency uses consecutive full fills of that fuel and includes any partial fills between them.
+
+Use **Settings** to download a full JSON backup and restore it into another instance. Restore replaces the saved vehicle records. Store the file somewhere private. Runtime credentials are supplied separately. The default backup size limit is 50 MiB. For larger databases, set `YARISU_MAX_BACKUP_BYTES` and configure the reverse proxy to accept the resulting upload size.
