@@ -47,23 +47,11 @@ Route machine traffic under `/api/` to the backend while retaining the `Authoriz
 
 [Authentik Proxy provider setup](https://docs.goauthentik.io/add-secure-apps/providers/proxy/create-proxy-provider/) · [Authentik path matching advisory](https://docs.goauthentik.io/security/cves/GHSA-j3px-vjgh-6p6f/)
 
-The OCibox deployment uses `docker compose -f compose.yaml -f deploy/ocibox-compose.yaml up -d --build` with the API token injected from 1Password. The ingress routes `/api/*` and `/openapi.json` to the Bearer gate and sends browser pages and `/ui/*` to the Authentik outpost.
+### OCibox Git deployments
 
-### Automatic deployment on OCibox
+Portainer manages the `yarisu-app` stack from this repository's `main` branch using [deploy/portainer.compose.yaml](deploy/portainer.compose.yaml). GitOps polling rebuilds the app when the branch changes. The stack attaches to the existing proxy network and private `yarisu_data` volume. The existing ingress continues to handle Authentik and API routing.
 
-The user-level `yarisu-deploy.timer` checks GitHub `main` every two minutes. It fetches into a separate Git mirror and builds that revision. The deployer runs the Python tests, verifies an online SQLite backup, and restarts only the Yarisu app service using the running container's settings. It checks container health and reads the dashboard through the production ingress. If verification fails after the switch, it restores the prior image and flags that revision for review.
-
-OCibox already has a running Compose project and a user systemd session with lingering enabled. Install or refresh the runner and units on that host from a checkout of the desired revision:
-
-```sh
-install -Dm700 deploy/auto_deploy.py ~/.local/lib/yarisu/auto_deploy.py
-install -Dm644 deploy/yarisu-deploy.service ~/.config/systemd/user/yarisu-deploy.service
-install -Dm644 deploy/yarisu-deploy.timer ~/.config/systemd/user/yarisu-deploy.timer
-systemctl --user daemon-reload
-systemctl --user enable --now yarisu-deploy.timer
-```
-
-Check recent runs with `journalctl --user -u yarisu-deploy.service -n 50`. The timer deploys the app image. Changes to the host's Compose or ingress configuration are applied separately. The live database and its deployment backups stay in the mounted SQLite volume.
+Set `YARISU_API_TOKEN` and `YARISU_MCP_TOKEN` in the Portainer stack environment. The Git repository contains the Compose configuration and application code. SQLite data and backups stay on the host.
 
 ## Connect Gemini or a ChatGPT dot
 
@@ -71,7 +59,7 @@ The remote MCP endpoint is `https://yarisu.imben.co/mcp`. In Gemini Developer Mo
 
 On an eligible ChatGPT workspace, add the same endpoint as a custom MCP plugin with OAuth and install it. In your dot profile under **Customize → Plugins**, grant it access to the Yarisu plugin if it appears. Workspace and plan permissions control tool availability and writes.
 
-For a Streamable HTTP client with a **Bearer token env var** field, use `YARISU_MCP_TOKEN` with the credential from the 1Password item `ocibox-yarisu-mcp-token`. Load it into the client's process environment and leave custom headers empty. The deployment reads the same variable through the OCibox Compose override. Supply both `YARISU_API_TOKEN` and `YARISU_MCP_TOKEN` from 1Password when recreating the app container.
+For a Streamable HTTP client with a **Bearer token env var** field, use `YARISU_MCP_TOKEN` with the credential from the 1Password item `ocibox-yarisu-mcp-token`. Load it into the client's process environment and leave custom headers empty. The OCibox deployment reads both `YARISU_API_TOKEN` and `YARISU_MCP_TOKEN` from the Portainer stack environment.
 
 [Gemini Developer Mode](https://gemini.google.com/devmode) · [Connect an MCP plugin to ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [Dot plugin permissions](https://help.openai.com/en/articles/20001529-dots-privacy-security-and-safety-faqs)
 

@@ -1,0 +1,24 @@
+services:
+  yarisu:
+    extends:
+      file: ../compose.yaml
+      service: yarisu
+    build:
+      context: ..
+    image: yarisu-portainer:local
+    pull_policy: build
+    environment:
+      PAPERLESS_BASE_URL: https://docs.imben.co
+      YARISU_MCP_ORIGIN: https://yarisu.imben.co
+      YARISU_MCP_IDENTITY: https://auth.imben.co
+      YARISU_MCP_TOKEN: ${YARISU_MCP_TOKEN:-}
+
+volumes:
+  data:
+    name: yarisu_data
+    external: true
+
+networks:
+  apps:
+    name: ${YARISU_PROXY_NETWORK:-apps}
+    external: true
