@@ -96,6 +96,33 @@ CREATE TABLE IF NOT EXISTS telemetry (
  raw_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS telemetry_time_idx ON telemetry(timestamp DESC, id DESC);
+CREATE TABLE IF NOT EXISTS documents (
+ id INTEGER PRIMARY KEY,
+ kind TEXT NOT NULL,
+ title TEXT NOT NULL,
+ vehicle_scope TEXT NOT NULL CHECK (vehicle_scope IN ('tracked','reference','unverified')),
+ issuer TEXT NOT NULL DEFAULT '',
+ reference TEXT NOT NULL DEFAULT '',
+ date TEXT,
+ valid_from TEXT,
+ valid_until TEXT,
+ odometer_km INTEGER CHECK (odometer_km IS NULL OR odometer_km >= 0),
+ currency TEXT,
+ subtotal REAL,
+ tax REAL,
+ total REAL,
+ paid_amount REAL,
+ details TEXT NOT NULL DEFAULT '[]',
+ line_items TEXT NOT NULL DEFAULT '[]',
+ deadlines TEXT NOT NULL DEFAULT '[]',
+ notes TEXT NOT NULL DEFAULT '',
+ external_id TEXT UNIQUE,
+ needs_review INTEGER NOT NULL DEFAULT 0 CHECK (needs_review IN (0,1)),
+ paperless_doc_id TEXT,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS documents_date_idx ON documents(date DESC, id DESC);
 CREATE TABLE IF NOT EXISTS settings (
  key TEXT PRIMARY KEY,
  value TEXT NOT NULL

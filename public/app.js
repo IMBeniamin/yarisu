@@ -75,6 +75,7 @@
   const services = () => data().services || [];
   const fuels = () => data().fuel || data().fuel_logs || [];
   const telemetry = () => data().telemetry || [];
+  const documents = () => arr("documents");
   const itemName = (id) =>
     items().find((i) => String(i.id) === String(id))?.name || "Service";
   const toast = (message, error = false) => {
@@ -362,7 +363,7 @@
       btn("Log fill-up", "fuel-add", "btn btn-primary", "＋") +
       btn("Log service", "service-select", "btn", "＋");
     const cost = costValue(state.fuelWindow);
-    return `${header("Overview", "A clear picture of your Yaris, from the next service to every litre.", buttons)}${codes.length ? `<div class="dtc-banner"><span class="dtc-symbol">!</span><div><b>Diagnostic trouble codes detected</b><br><span>${escapeHtml(codes.join(" · "))}${t?.pending_dtcs?.length ? " · Pending" : ""}</span></div><button class="link-button" style="margin-left:auto" data-action="telemetry">Review snapshot ↗</button></div>` : ""}<div class="grid metric-grid">${metric("ODOMETER", `${fmt(odo)} <span style="font:500 11px system-ui;letter-spacing:0">km</span>`, "Update reading", "↗", "blue")}${metric("NEEDS ATTENTION", String(c.overdue + c.soon), `${c.overdue} overdue · ${c.soon} due soon`, "!", "red", c.overdue ? "alert" : "")}${metric("FUEL COST / 100 KM", cost === null ? "—" : euro(cost), `Blended · ${state.fuelWindow === "30d" ? "30 days" : state.fuelWindow === "90d" ? "90 days" : "all time"}`, "€", "green")}${metric("LATEST GPL CONSUMPTION", lastGpl ? `${fmt(lastGpl.l_per_100km, 1)} <span style="font:500 11px system-ui">L/100 km</span>` : "—", lastGpl ? `${dateFmt(lastGpl.end_date)} · full-to-full run` : "Add fill-ups to calculate", "◉", "amber")}</div><div class="grid overview-grid"><div class="card section-card"><div class="section-title"><div><h2>Maintenance priorities</h2><p>Your next items, ranked by urgency</p></div><div class="status-pills"><span class="status-pill pill-red">${c.overdue} overdue</span><span class="status-pill pill-amber">${c.soon} soon</span><span class="status-pill pill-green">${c.ok} on track</span><span class="status-pill pill-neutral">${c.unknown} unknown</span></div></div><div class="maintenance-list">${maintenanceRows(maintenance(), 7)}</div><div style="text-align:right;padding-top:10px"><button class="link-button" data-view="garage">All maintenance items ↗</button></div></div><div class="right-column"><div class="card section-card fuel-summary"><div class="section-title"><div><h2>Fuel cost trend</h2><p>Monthly fuel and maintenance spend</p></div><div class="cost-switch"><button data-window="30d" aria-pressed="${state.fuelWindow === "30d"}" class="${state.fuelWindow === "30d" ? "active" : ""}">30D</button><button data-window="90d" aria-pressed="${state.fuelWindow === "90d"}" class="${state.fuelWindow === "90d" ? "active" : ""}">90D</button><button data-window="all" aria-pressed="${state.fuelWindow === "all"}" class="${state.fuelWindow === "all" ? "active" : ""}">ALL</button></div></div><div class="cost-main"><div><span class="cost-value">${cost === null ? "—" : euro(cost)}</span><span class="cost-unit">/ 100 km</span></div><span class="cost-window">${state.fuelWindow === "30d" ? "last 30 days" : state.fuelWindow === "90d" ? "last 90 days" : "all time"}</span></div>${spendChart()}${spendSummary()}<div class="chart-links"><button class="link-button" style="margin-left:auto" data-view="fuel">Fuel details ↗</button></div></div><div class="card section-card alert-card ${c.overdue ? "critical" : ""}"><p class="alert-title">${c.overdue ? "Current maintenance focus" : "Maintenance baseline"}</p><p class="alert-text">${(() => {
+    return `${header("Overview", "A clear picture of your Yaris, from the next service to every litre.", buttons)}${renderDocumentAlerts()}${codes.length ? `<div class="dtc-banner"><span class="dtc-symbol">!</span><div><b>Diagnostic trouble codes detected</b><br><span>${escapeHtml(codes.join(" · "))}${t?.pending_dtcs?.length ? " · Pending" : ""}</span></div><button class="link-button" style="margin-left:auto" data-action="telemetry">Review snapshot ↗</button></div>` : ""}<div class="grid metric-grid">${metric("ODOMETER", `${fmt(odo)} <span style="font:500 11px system-ui;letter-spacing:0">km</span>`, "Update reading", "↗", "blue")}${metric("NEEDS ATTENTION", String(c.overdue + c.soon), `${c.overdue} overdue · ${c.soon} due soon`, "!", "red", c.overdue ? "alert" : "")}${metric("FUEL COST / 100 KM", cost === null ? "—" : euro(cost), `Blended · ${state.fuelWindow === "30d" ? "30 days" : state.fuelWindow === "90d" ? "90 days" : "all time"}`, "€", "green")}${metric("LATEST GPL CONSUMPTION", lastGpl ? `${fmt(lastGpl.l_per_100km, 1)} <span style="font:500 11px system-ui">L/100 km</span>` : "—", lastGpl ? `${dateFmt(lastGpl.end_date)} · full-to-full run` : "Add fill-ups to calculate", "◉", "amber")}</div><div class="grid overview-grid"><div class="card section-card"><div class="section-title"><div><h2>Maintenance priorities</h2><p>Your next items, ranked by urgency</p></div><div class="status-pills"><span class="status-pill pill-red">${c.overdue} overdue</span><span class="status-pill pill-amber">${c.soon} soon</span><span class="status-pill pill-green">${c.ok} on track</span><span class="status-pill pill-neutral">${c.unknown} unknown</span></div></div><div class="maintenance-list">${maintenanceRows(maintenance(), 7)}</div><div style="text-align:right;padding-top:10px"><button class="link-button" data-view="garage">All maintenance items ↗</button></div></div><div class="right-column"><div class="card section-card fuel-summary"><div class="section-title"><div><h2>Fuel cost trend</h2><p>Monthly fuel and maintenance spend</p></div><div class="cost-switch"><button data-window="30d" aria-pressed="${state.fuelWindow === "30d"}" class="${state.fuelWindow === "30d" ? "active" : ""}">30D</button><button data-window="90d" aria-pressed="${state.fuelWindow === "90d"}" class="${state.fuelWindow === "90d" ? "active" : ""}">90D</button><button data-window="all" aria-pressed="${state.fuelWindow === "all"}" class="${state.fuelWindow === "all" ? "active" : ""}">ALL</button></div></div><div class="cost-main"><div><span class="cost-value">${cost === null ? "—" : euro(cost)}</span><span class="cost-unit">/ 100 km</span></div><span class="cost-window">${state.fuelWindow === "30d" ? "last 30 days" : state.fuelWindow === "90d" ? "last 90 days" : "all time"}</span></div>${spendChart()}${spendSummary()}<div class="chart-links"><button class="link-button" style="margin-left:auto" data-view="fuel">Fuel details ↗</button></div></div><div class="card section-card alert-card ${c.overdue ? "critical" : ""}"><p class="alert-title">${c.overdue ? "Current maintenance focus" : "Maintenance baseline"}</p><p class="alert-text">${(() => {
       const oil = maintenance().find((i) => /oil/i.test(i.name || ""));
       const last = oil?.last_service;
       const km = num(oil?.last_service_odometer_km);
@@ -473,13 +474,121 @@
     return `<div class="card chart-card">${heading}${chart}<div class="chart-latest">Latest <b>${fmt(latest.y, 2)} ${unit}</b> on ${pointDate(latest)}</div></div>`;
   }
   function renderGarage() {
-    const tabs = [
-      ["items", "Items"],
-      ["history", "Service history"],
-      ["telemetry", "Telemetry"],
-      ["settings", "Settings & backup"],
-    ];
-    return `${header("Items & history", "Your maintenance plan, service records and vehicle health.")}<div class="subnav">${tabs.map(([k, l]) => `<button class="tab ${state.garageTab === k ? "active" : ""}" data-garage-tab="${k}">${l}</button>`).join("")}</div>${state.garageTab === "items" ? renderItems() : state.garageTab === "history" ? renderHistory() : state.garageTab === "telemetry" ? renderTelemetry() : renderSettings()}`;
+    const tabs = {
+      items: ["Items", renderItems],
+      history: ["Service history", renderHistory],
+      documents: ["Documents", renderDocuments],
+      telemetry: ["Telemetry", renderTelemetry],
+      settings: ["Settings & backup", renderSettings],
+    };
+    return `${header("Items & history", "")}<div class="subnav">${Object.entries(tabs).map(([key, [label]]) => `<button class="tab ${state.garageTab === key ? "active" : ""}" data-garage-tab="${key}">${label}</button>`).join("")}</div>${tabs[state.garageTab][1]()}`;
+  }
+  const documentScopes = [
+    ["unverified", "Vehicle unverified"], ["tracked", "Tracked Yaris"],
+    ["reference", "Reference / other vehicle"],
+  ];
+  const documentKinds = () => Object.entries(data().document_kinds || {});
+  const documentGroups = {
+    details: { title: "Document details", add: "Add detail", fields: [
+      ["label", "Label", "text", "required maxlength=120"],
+      ["value", "Value", "textarea", "required maxlength=4000"],
+    ] },
+    line_items: { title: "Line items", add: "Add line item", fields: [
+      ["description", "Description", "text", "required maxlength=500"],
+      ["code", "Part or operation code", "text", "maxlength=100"],
+      ["quantity", "Quantity", "number", "step=any"],
+      ["unit", "Unit", "text", "maxlength=100"],
+      ["unit_price", "Unit price", "number", "step=any"],
+      ["discount_pct", "Discount (%)", "number", "step=any"],
+      ["vat_pct", "VAT (%)", "number", "step=any"],
+      ["amount", "Line amount", "number", "step=any"],
+    ] },
+    deadlines: { title: "Deadlines", add: "Add deadline", fields: [
+      ["label", "Label", "text", "required maxlength=120"],
+      ["date", "Due date", "date"],
+      ["odometer_km", "Due odometer (km)", "number", "min=0 step=1"],
+      ["tracked", "Track on overview", "checkbox"],
+    ] },
+  };
+  const dateOrdinal = (day) => Date.parse(day + "T00:00:00Z") / 86400000;
+  function deadlineStatus(doc, deadline) {
+    if (doc.vehicle_scope !== "tracked" || doc.needs_review || !deadline.tracked) return "";
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
+    const days = deadline.date ? dateOrdinal(deadline.date) - today : Infinity;
+    const km = deadline.odometer_km == null ? Infinity : deadline.odometer_km - vehicle().odometer_km;
+    if (days < 0 || km < 0) return "Overdue";
+    if (days === 0 || km === 0) return "Due now";
+    return days <= 30 || km <= 1000 ? "Due soon" : "Scheduled";
+  }
+  function deadlineTarget(deadline) {
+    return [
+      deadline.date && dateFmt(deadline.date),
+      deadline.odometer_km != null && `${fmt(deadline.odometer_km)} km`,
+    ].filter(Boolean).join(" or ");
+  }
+  function renderDocumentAlerts() {
+    const order = ["Overdue", "Due now", "Due soon"];
+    const reminders = documents().flatMap((doc) => doc.deadlines.map((deadline) => ({
+      doc, deadline, status: deadlineStatus(doc, deadline),
+    }))).filter(({ status }) => order.includes(status))
+      .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+    if (!reminders.length) return "";
+    return `<section class="card section-card document-alerts"><div class="section-title"><h2>Document deadlines</h2><button class="link-button" data-garage-target="documents">All documents ↗</button></div><ul>${reminders.slice(0, 5).map(({ doc, deadline, status }) => `<li><strong>${escapeHtml(status)}</strong> · ${escapeHtml(deadline.label)} · ${escapeHtml(doc.title)} · ${deadlineTarget(deadline)}</li>`).join("")}</ul>${reminders.length > 5 ? `<p class="helper">${reminders.length - 5} more in Documents</p>` : ""}</section>`;
+  }
+  function renderDocuments() {
+    const rows = documents().map(renderDocument).join("");
+    const kinds = [["", "All types"], ...documentKinds()];
+    const saved = state.documentFilter || "";
+    return `<section class="card section-card"><div class="section-title"><h2>Vehicle documents</h2>${btn("Add document", "document-add", "btn btn-primary", "＋")}</div>
+      <div class="document-filters"><label>Document type <select id="document-kind">${kinds.map(([key, label]) => `<option value="${escapeHtml(key)}"${key === saved ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}</select></label>
+      <label>Search <input id="document-search" type="search" value="${escapeHtml(state.documentQuery || "")}" placeholder="Title, issuer, reference…"></label></div>
+      <div class="document-list">${rows}</div><p id="document-empty" class="empty-state" ${rows ? "hidden" : ""}>${rows ? "No documents match." : "No vehicle documents yet."}</p></section>`;
+  }
+  function renderDocument(doc) {
+    const scope = documentScopes.find(([value]) => value === doc.vehicle_scope)?.[1];
+    const kind = data().document_kinds?.[doc.kind] || doc.kind;
+    const source = doc.paperless_doc_id && paperlessUrl(doc.paperless_doc_id);
+    const money = (value) => value == null ? "" : `${fmt(value, 2)} ${escapeHtml(doc.currency)}`;
+    const facts = [
+      ["Issuer", doc.issuer], ["Reference", doc.reference],
+      ["Issued", doc.date && dateFmt(doc.date)], ["Valid from", doc.valid_from && dateFmt(doc.valid_from)],
+      ["Valid until", doc.valid_until && dateFmt(doc.valid_until)],
+      ["Odometer", doc.odometer_km != null && `${fmt(doc.odometer_km)} km`],
+      ["Subtotal", doc.subtotal == null ? "" : `${fmt(doc.subtotal, 2)} ${doc.currency}`],
+      ["Tax", doc.tax == null ? "" : `${fmt(doc.tax, 2)} ${doc.currency}`],
+      ["Total", doc.total == null ? "" : `${fmt(doc.total, 2)} ${doc.currency}`],
+      ["Paid", doc.paid_amount == null ? "" : `${fmt(doc.paid_amount, 2)} ${doc.currency}`],
+      ...doc.details.map(({ label, value }) => [label, value]),
+    ].filter(([, value]) => value);
+    const lineItems = doc.line_items.length ? `<div class="table-wrap"><table><caption>Line items</caption><thead><tr><th>Description</th><th>Code</th><th>Quantity</th><th>Unit price</th><th>Discount</th><th>VAT</th><th>Amount</th></tr></thead><tbody>${doc.line_items.map((row) => `<tr><td>${escapeHtml(row.description)}</td><td>${escapeHtml(row.code)}</td><td>${row.quantity ?? ""} ${escapeHtml(row.unit)}</td><td>${money(row.unit_price)}</td><td>${row.discount_pct == null ? "" : row.discount_pct + "%"}</td><td>${row.vat_pct == null ? "" : row.vat_pct + "%"}</td><td>${money(row.amount)}</td></tr>`).join("")}</tbody></table></div>` : "";
+    const deadlines = doc.deadlines.length ? `<h3>Deadlines</h3><ul>${doc.deadlines.map((entry) => `<li>${escapeHtml(entry.label)} · ${deadlineTarget(entry)} · ${deadlineStatus(doc, entry) || (entry.tracked ? "Tracking paused" : "Historical / reference")}</li>`).join("")}</ul>` : "";
+    return `<details class="vehicle-document" data-document-kind="${escapeHtml(doc.kind)}">
+      <summary><strong>${escapeHtml(doc.title)}</strong><span>${escapeHtml(kind)} · ${escapeHtml(scope)}${doc.date ? " · " + dateFmt(doc.date) : ""}${doc.needs_review ? ' · <span class="needs-review">Review</span>' : ""}</span></summary>
+      <div class="vehicle-document-body">${facts.length ? `<dl>${facts.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>` : ""}
+      ${lineItems}${deadlines}${doc.notes ? `<p class="document-notes">${escapeHtml(doc.notes)}</p>` : ""}
+      <div class="table-actions">${source && source !== "#" ? `<a class="btn" href="${escapeHtml(source)}" target="_blank" rel="noopener">Paperless #${escapeHtml(doc.paperless_doc_id)} ↗</a>` : doc.paperless_doc_id ? `<span class="helper">Paperless #${escapeHtml(doc.paperless_doc_id)}</span>` : ""}
+      <button class="btn" data-action="edit-document" data-id="${doc.id}">Edit</button><button class="btn" data-action="delete-document" data-id="${doc.id}">Delete</button></div></div></details>`;
+  }
+  function bindDocumentFilters() {
+    const search = $("#document-search");
+    const kind = $("#document-kind");
+    if (!search || !kind) return;
+    const filter = () => {
+      state.documentQuery = search.value;
+      state.documentFilter = kind.value;
+      const query = search.value.trim().toLocaleLowerCase();
+      const rows = $$(".vehicle-document");
+      for (const [index, row] of rows.entries()) {
+        const doc = documents()[index];
+        const text = `${row.textContent} ${doc.paperless_doc_id || ""} ${doc.external_id || ""}`;
+        row.hidden = (kind.value && row.dataset.documentKind !== kind.value)
+          || !text.toLocaleLowerCase().includes(query);
+      }
+      $("#document-empty").hidden = rows.some((row) => !row.hidden);
+    };
+    search.oninput = kind.onchange = filter;
+    filter();
   }
   function lastCompleted(item) {
     const km = num(item.last_service_odometer_km);
@@ -544,7 +653,7 @@
   function renderSettings() {
     const s = data().settings || {},
       v = vehicle();
-    return `<div class="settings-layout"><div class="card settings-card"><h2>Vehicle details</h2><p>Keep the baseline and odometer up to date.</p><form id="vehicle-form"><div class="form-grid"><div class="field"><label>Vehicle</label><input value="${escapeHtml(v.name || "Toyota Yaris MK4 Hybrid")}" name="name"></div><div class="field"><label>Model</label><input value="${escapeHtml(v.model || "XP210 · M15A-FXE")}" name="model"></div><div class="field"><label>Odometer (km)</label><input type="number" min="0" step="1" value="${escapeHtml(v.odometer_km || 177709)}" name="odometer_km" required></div><div class="field"><label>GPL tank (L)</label><input type="number" value="${escapeHtml(v.gpl_tank_litres || 36)}" name="gpl_tank_litres"></div><div class="field"><label>Petrol tank (L)</label><input type="number" value="${escapeHtml(v.petrol_tank_litres || 36)}" name="petrol_tank_litres"></div></div><div class="form-footer"><button class="btn btn-primary">Save vehicle</button></div></form><form id="settings-form" style="margin-top:14px"><div class="field"><label>Paperless base URL</label><input type="url" name="paperless_base_url" value="${escapeHtml(s.paperless_base_url || "")}" placeholder="https://paperless.example.com"></div><div class="form-footer"><button class="btn btn-primary">Save integration</button></div></form></div><div class="card settings-card"><h2>Backup & restore</h2><p>Take your complete car journal with you. Backups include vehicle, items, logs and settings.</p><div class="backup-row"><button class="btn btn-primary" data-action="backup-download">↓ Download JSON backup</button><button class="btn" data-action="backup-restore">↑ Restore backup</button></div><p class="helper" style="margin-top:14px">Restoring replaces the current vehicle data. Download a backup first if you need to keep a copy.</p></div><div class="card settings-card"><h2>API access</h2><p>Use a Bearer token to import receipts, service records, fuel fills, and telemetry.</p><a class="btn" href="/ui/openapi.json" target="_blank" rel="noopener">OpenAPI reference ↗</a></div><div class="card settings-card"><h2>About this vehicle</h2><p>Reference notes for the 1.5L M15A-FXE hybrid engine.</p><div class="helper" style="white-space:pre-line">${escapeHtml(v.notes || "")}</div></div></div>`;
+    return `<div class="settings-layout"><div class="card settings-card"><h2>Vehicle details</h2><p>Keep the baseline and odometer up to date.</p><form id="vehicle-form"><div class="form-grid"><div class="field"><label>Vehicle</label><input value="${escapeHtml(v.name || "Toyota Yaris MK4 Hybrid")}" name="name"></div><div class="field"><label>Model</label><input value="${escapeHtml(v.model || "XP210 · M15A-FXE")}" name="model"></div><div class="field"><label>Odometer (km)</label><input type="number" min="0" step="1" value="${escapeHtml(v.odometer_km || 177709)}" name="odometer_km" required></div><div class="field"><label>GPL tank (L)</label><input type="number" value="${escapeHtml(v.gpl_tank_litres || 36)}" name="gpl_tank_litres"></div><div class="field"><label>Petrol tank (L)</label><input type="number" value="${escapeHtml(v.petrol_tank_litres || 36)}" name="petrol_tank_litres"></div></div><div class="form-footer"><button class="btn btn-primary">Save vehicle</button></div></form><form id="settings-form" style="margin-top:14px"><div class="field"><label>Paperless base URL</label><input type="url" name="paperless_base_url" value="${escapeHtml(s.paperless_base_url || "")}" placeholder="https://paperless.example.com"></div><div class="form-footer"><button class="btn btn-primary">Save integration</button></div></form></div><div class="card settings-card"><h2>Backup & restore</h2><p>Take your complete car journal with you. Backups include vehicle, items, logs, documents and settings.</p><div class="backup-row"><button class="btn btn-primary" data-action="backup-download">↓ Download JSON backup</button><button class="btn" data-action="backup-restore">↑ Restore backup</button></div><p class="helper" style="margin-top:14px">Restoring replaces the current vehicle data. Download a backup first if you need to keep a copy.</p></div><div class="card settings-card"><h2>API access</h2><p>Use a Bearer token to import documents, service records, fuel fills, and telemetry.</p><a class="btn" href="/ui/openapi.json" target="_blank" rel="noopener">OpenAPI reference ↗</a></div><div class="card settings-card"><h2>About this vehicle</h2><p>Reference notes for the 1.5L M15A-FXE hybrid engine.</p><div class="helper" style="white-space:pre-line">${escapeHtml(v.notes || "")}</div></div></div>`;
   }
   function render() {
     if (!state.data) return;
@@ -629,6 +738,9 @@
       payload.full_tank = form.elements.full_tank.checked;
     if (form.elements.needs_review)
       payload.needs_review = form.elements.needs_review.checked;
+    await saveForm(path, method, payload, after);
+  }
+  async function saveForm(path, method, payload, after = load) {
     try {
       await request(path, { method, body: JSON.stringify(payload) });
       closeModal();
@@ -637,6 +749,82 @@
     } catch (e) {
       toast(e.message, true);
     }
+  }
+  function documentModal(doc = {}) {
+    const form = modal(doc.id ? "Edit vehicle document" : "Add vehicle document", `
+      <div class="form-grid" data-document-main>
+        ${field("Title", "title", doc.title, "text", "required maxlength=200")}
+        ${selectField("Document type", "kind", [["", "Choose a type"], ...documentKinds()], doc.kind || "")}
+        ${selectField("Vehicle", "vehicle_scope", documentScopes, doc.vehicle_scope || "unverified")}
+        ${field("Paperless document ID", "paperless_doc_id", doc.paperless_doc_id, "text", 'inputmode="numeric" pattern="[1-9][0-9]{0,18}"')}
+        ${field("Issuer / workshop", "issuer", doc.issuer, "text", "maxlength=200")}
+        ${field("Document number / reference", "reference", doc.reference, "text", "maxlength=200")}
+        ${field("Document date", "date", doc.date, "date")}
+        ${field("Valid from", "valid_from", doc.valid_from, "date")}
+        ${field("Valid until", "valid_until", doc.valid_until, "date")}
+        ${field("Odometer (km)", "odometer_km", doc.odometer_km, "number", "min=0 step=1")}
+        ${field("Currency code (e.g. EUR)", "currency", doc.currency, "text", 'maxlength=3 pattern="[A-Za-z]{3}"')}
+        ${field("Subtotal", "subtotal", doc.subtotal, "number", "step=any")}
+        ${field("Tax", "tax", doc.tax, "number", "step=any")}
+        ${field("Total", "total", doc.total, "number", "step=any")}
+        ${field("Amount paid", "paid_amount", doc.paid_amount, "number", "step=any")}
+        ${textarea("Notes", "notes", doc.notes)}
+        <label class="checkbox-line"><input type="checkbox" name="needs_review" ${doc.needs_review ? "checked" : ""}> Needs review</label>
+      </div>
+      ${Object.entries(documentGroups).map(([key, group]) => `<fieldset class="document-group"><legend>${group.title}</legend><div data-document-group="${key}"></div><button type="button" class="btn" data-add-document-row="${key}">＋ ${group.add}</button></fieldset>`).join("")}
+    `);
+    const main = $("[data-document-main]", form);
+    $("[name=kind]", main).required = true;
+    let labelIndex = 0;
+    const labelFields = (root) => {
+      for (const wrapper of $$(".field", root)) {
+        const id = `document-field-${++labelIndex}`;
+        $("input, select, textarea", wrapper).id = id;
+        $("label", wrapper).htmlFor = id;
+      }
+    };
+    const append = (key, values = {}, focus = false) => {
+      const { fields } = documentGroups[key];
+      const row = document.createElement("div");
+      row.className = "document-form-row";
+      row.innerHTML = `<div class="form-grid">${fields.map(([name, label, type, rules]) => {
+        if (type === "textarea") return textarea(label, name, values[name]);
+        if (type === "checkbox") return `<label class="checkbox-line"><input type="checkbox" name="${name}" ${values[name] ? "checked" : ""}> ${label}</label>`;
+        return field(label, name, values[name], type, rules);
+      }).join("")}</div><button type="button" class="link-button">Remove entry</button>`;
+      const value = $("textarea", row);
+      if (value) {
+        value.required = true;
+        value.maxLength = 4000;
+      }
+      labelFields(row);
+      $("button", row).onclick = () => row.remove();
+      $(`[data-document-group="${key}"]`, form).append(row);
+      if (focus) $("input", row).focus();
+    };
+    labelFields(main);
+    $("textarea", main).maxLength = 4000;
+    for (const key of Object.keys(documentGroups)) {
+      for (const row of doc[key] || []) append(key, row);
+      $(`[data-add-document-row="${key}"]`, form).onclick = () => append(key, {}, true);
+    }
+    const collect = (root) => Object.fromEntries(
+      $$("input,select,textarea", root).map((input) => [
+        input.name,
+        input.type === "checkbox" ? input.checked
+          : input.value === "" ? null
+          : input.type === "number" ? input.valueAsNumber : input.value,
+      ]),
+    );
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const payload = collect(main);
+      for (const key of Object.keys(documentGroups)) {
+        payload[key] = $$(`[data-document-group="${key}"] .document-form-row`, form).map(collect);
+      }
+      saveForm(doc.id ? `/ui/documents/${doc.id}` : "/ui/documents", doc.id ? "PATCH" : "POST", payload);
+    };
+    $("[name=title]", main).focus();
   }
   function fuelModal(record) {
     const x = record || {};
@@ -794,6 +982,7 @@
     };
   }
   function bindView() {
+    bindDocumentFilters();
     $$("[data-view]").forEach(
       (b) => (b.onclick = () => setView(b.dataset.view)),
     );
@@ -883,6 +1072,12 @@
   }
   async function action(act, id) {
     switch (act) {
+      case "document-add":
+        documentModal();
+        break;
+      case "edit-document":
+        documentModal(documents().find((doc) => String(doc.id) === String(id)));
+        break;
       case "fuel-add":
         fuelModal();
         break;
@@ -923,17 +1118,18 @@
       }
       case "delete-fuel":
       case "delete-item":
+      case "delete-document":
       case "delete-service": {
-        const kind = act.split("-")[1],
-          label = {
-            fuel: "fill-up",
-            item: "maintenance item",
-            service: "service record",
-          }[kind];
+        const [collection, label] = {
+          "delete-fuel": ["fuel", "fill-up"],
+          "delete-item": ["items", "maintenance item"],
+          "delete-service": ["services", "service record"],
+          "delete-document": ["documents", "document entry"],
+        }[act];
         if (!confirm(`Delete this ${label}? This cannot be undone.`)) return;
         try {
           await request(
-            `/ui/${kind === "item" ? "items" : kind === "service" ? "services" : "fuel"}/${id}`,
+            `/ui/${collection}/${id}`,
             { method: "DELETE" },
           );
           toast(`${label[0].toUpperCase() + label.slice(1)} deleted`);

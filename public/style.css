@@ -1096,6 +1096,95 @@ yarisu-chart {
 .subnav button {
   white-space: nowrap;
 }
+.document-alerts {
+  margin-bottom: 16px;
+}
+.document-alerts ul,
+.vehicle-document ul {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+.document-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.document-filters label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 220px;
+  color: var(--muted);
+}
+.document-filters input,
+.document-filters select {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+}
+.vehicle-document {
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.vehicle-document summary {
+  cursor: pointer;
+  padding: 12px 3px;
+}
+.vehicle-document summary span {
+  display: inline-block;
+  margin-left: 8px;
+  color: var(--muted);
+}
+.vehicle-document-body {
+  padding: 0 3px 14px;
+}
+.vehicle-document dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: 10px 20px;
+}
+.vehicle-document dt {
+  color: var(--muted);
+}
+.vehicle-document dd {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+}
+.vehicle-document caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 8px;
+}
+.vehicle-document .table-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.document-notes {
+  white-space: pre-wrap;
+}
+.document-group {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.document-group legend {
+  font-weight: 700;
+}
+.document-form-row {
+  padding: 8px 0;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.document-form-row > button {
+  margin-top: 8px;
+}
 .progress-note {
   font-size: 9px;
   color: var(--muted);

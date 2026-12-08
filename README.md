@@ -92,3 +92,109 @@ The blended fuel cost uses GPL and petrol purchases matched to odometer distance
 Per-fuel consumption uses full-to-full fills of the same fuel, including partial fills, and reports litres per 100 km of vehicle travel. A gap of more than 90 days between records for that fuel starts a new stretch. Fill-ups with the same fuel, date, odometer, litres and total paid (to two decimals) count once in analytics and remain visible in the history.
 
 Use **Settings** to download a full JSON backup and restore it into another instance. Restore replaces the saved vehicle records. Store the file somewhere private. Runtime credentials are supplied separately. The default backup size limit is 50 MiB. For larger databases, set `YARISU_MAX_BACKUP_BYTES` and configure the reverse proxy to accept the resulting upload size.
+
+## Vehicle documents
+
+Open **Items & history → Documents** to add and search Paperless-linked records.
+Use **Tracked Yaris**, **Reference / other vehicle**, or **Vehicle unverified**
+to identify which paperwork applies to the car.
+
+| Paperwork | What to capture |
+| --- | --- |
+| Registration, type approval, LPG, ownership and revisione | Document and approval numbers, registration and transfer dates, VIN or plate, engine and emissions data, tyre sizes, LPG installation and tank details, inspection outcome, and renewal dates |
+| Insurance policy, payment receipt, quote and risk certificate | Policy or quote number, insurer, coverage and payment periods, premium and amount paid, liability limits, deductibles, instalments, bonus–malus class, and claims history |
+| Warranty certificate and terms | Provider, coverage period, mileage limits, covered parts, exclusions, and conditions |
+| Workshop invoice, work order, parts or tyre purchase | Workshop, issue date, odometer, tax, invoice total, and individual parts and labor lines with quantities, prices, discounts and VAT |
+| Hybrid health check, diagnostics and wheel alignment | Test date and odometer, DTCs, individual pass/fail results, tyre sizes, and before/after readings with their units |
+
+Use labeled **Document details** for information specific to an individual
+document. A single scan can back multiple entries, such as a hybrid health
+check and a service invoice. Each entry can keep its own document type, date
+and reference. For renewal reminders, add a deadline and enable **Track on
+overview**. A reviewed record for the tracked Yaris appears on the overview
+within 30 days or 1,000 km of an enabled deadline.
+
+For manual ingestion, use `POST /api/documents` or atomically submit up to
+500 entries with `POST /api/documents/bulk`. Supply a distinct stable
+`external_id` per entry, such as `paperless:123:service_invoice:1`. Reuse the
+same `paperless_doc_id` across entries from the same scan. Use the date and
+odometer stated in the document and leave unknown fields empty.
+
+Document amounts store the original currency and are included in JSON
+backups. To include a completed service in maintenance history or its cost
+in service spending, submit the corresponding service log using the same
+Paperless ID. Record the actual service cost once across the relevant log
+entries. Fuel purchases follow the same approach through the fuel log.
+The existing draft worker below can prepare fuel and service log entries.
+Use the document API or Documents form for the accompanying paperwork.
+
+## Digitize vehicle paperwork on Benstation
+
+Keep Paperless as the scan archive. The dedicated Epson capture command creates a
+single PDF per document and marks the filename for the Yarisu draft worker. Keep
+the expected page count beside each paper original until its PDF is verified.
+
+```bash
+cd ~/dev/yarisu
+tools/scan-to-yarisu ADF 1       # one loose A4 sheet
+tools/scan-to-yarisu ADF 3       # one three-page document in feeder order
+tools/scan-to-yarisu Flatbed 2   # scan each side or page as prompted
+tools/scan-to-yarisu --both-sides ADF 3   # 3 sheets, 6 pages, fronts then backs
+tools/scan-to-yarisu --fine Flatbed 1     # 600 dpi for fine print or faded receipts
+tools/scan-to-yarisu --archive ADF 1   # classify car paperwork without proposing a log entry
+```
+
+The Epson feeder scans one side per pass. For `--both-sides ADF`, load the
+fronts face up, then reload the backs face up with the first sheet first.
+The command interleaves front and back pages and requires both pass counts to
+match before it queues the PDF. For `--both-sides Flatbed`, scan each front
+and back in reading order as prompted. The default resolution is 300 dpi.
+Use `--fine` for faded receipts or especially small print. The flatbed also
+handles undersized or fragile originals and books.
+
+For a panel scan, open **Scan → Computer → Paperless → PDF** and press **Start**
+when the receiver appears in the list. Benstation needs to be awake on the
+printer network. The panel sends a scan to the general Paperless inbox without
+a command or a tag. Use the feeder for loose pages from one document. Leave
+the feeder empty when placing an original on the glass. Panel discovery and
+the first physical Start event still need a live check on this WF-2750.
+
+If the older Epson panel cannot reach the receiver, open **Scan to Paperless**
+from Benstation's app launcher. Choose feeder, flatbed, or 600 dpi flatbed.
+This uses the Epson's independently verified network scan interface. The
+desktop launcher also archives to Paperless by default. From a phone, use a
+document scanner app to create one PDF per document and upload it in the
+Paperless dashboard. This is especially handy for mixed material where an
+attached receipt needs one close-up and the underlying sheet needs a second
+capture.
+
+Yarisu remains optional. Add the private `yaris` tag in Paperless when you
+specifically want a Yarisu draft. The dedicated command above routes directly
+to that draft queue unless started with `--paperless`.
+
+Benstation's existing scan forwarder sends the finished PDF to Homebox and
+Paperless OCR. The `yarisu-paperless-drafts.timer` reads dedicated scans and documents tagged `yaris` that are owned
+by Ben and uses the local model on `127.0.0.1:8080`. It also accepts explicit
+Paperless document IDs for existing scans. Drafts are private JSON under
+`data/paperless-drafts/`, ignored by Git. Each draft includes a Paperless source
+link, a classification, proposed records with OCR quotes, and any withheld
+records. A slow Paperless import can take several minutes before a draft appears.
+Review archive-only documents in Paperless. Use a manual draft for missing or
+unreadable fields that cannot be confirmed from the scan.
+
+```bash
+python tools/paperless_yarisu.py stage 123   # optional for an existing Paperless scan
+python tools/paperless_yarisu.py apply 123   # after reviewing the draft and checking Yarisu for duplicates
+```
+
+Replace `123` with the Paperless ID. Verify service dates, odometer readings,
+fuel quantities and totals against the actual scan. For invoices covering
+multiple services, verify that the sum of proposed entries matches the invoice.
+Yarisu review entries can affect analytics, so make corrections in the draft
+before submitting. The importer sets the Paperless link and a stable external ID,
+and an identical retry reuses existing records. It saves the exact submission
+plan before writing to Yarisu so edits after a partial submission require
+reconciliation. The flow uses existing OCibox SSH access and the Yarisu API
+token inside the deployed container. Capture requires the Epson and Benstation. The forwarder retries when Homebox is
+unreachable, and Paperless imports after the link to OCibox returns. AI draft
+preparation needs the workstation's user session, the local model and OCibox.

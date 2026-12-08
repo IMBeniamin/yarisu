@@ -3,7 +3,7 @@
   "info": {
     "title": "yarisu API",
     "version": "1.0.0",
-    "description": "Private, single-vehicle API. Send a Bearer token with every machine request. All prices are EUR, distances kilometres, fuel volumes litres, and temperatures Celsius."
+    "description": "Private, single-vehicle API. Send a Bearer token with every machine request. Fuel and service prices are EUR. Documents retain their stated currency. Distances are kilometres, fuel volumes litres, and temperatures Celsius."
   },
   "security": [
     {
@@ -943,6 +943,259 @@
           }
         }
       }
+    },
+    "/api/documents": {
+      "get": {
+        "summary": "List vehicle documents",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Document"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a vehicle document",
+        "description": "Supply a stable external_id to reuse the existing entry on retries.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read a vehicle document",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Edit a vehicle document",
+        "description": "When included, details, line_items and deadlines each replace the entire corresponding array.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a vehicle document entry",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "deleted": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/bulk": {
+      "post": {
+        "summary": "Import up to 500 vehicle documents atomically",
+        "description": "Use a distinct stable external_id per document entry. Document imports do not create fuel or service records or change the odometer.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/DocumentInput"
+                    },
+                    "maxItems": 500
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "records": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/DocumentInput"
+                        },
+                        "maxItems": 500
+                      }
+                    },
+                    "required": [
+                      "records"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Document"
+                      }
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "records",
+                    "count"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, missing authentication, or an application error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1304,6 +1557,12 @@
           },
           "settings": {
             "$ref": "#/components/schemas/Settings"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Document"
+            }
           }
         },
         "required": [
@@ -1491,6 +1750,325 @@
           "priority": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "DocumentInput": {
+        "$ref": "#/components/schemas/DocumentFields",
+        "unevaluatedProperties": false,
+        "required": [
+          "title",
+          "kind"
+        ]
+      },
+      "DocumentPatch": {
+        "$ref": "#/components/schemas/DocumentFields",
+        "unevaluatedProperties": false,
+        "minProperties": 1
+      },
+      "Document": {
+        "$ref": "#/components/schemas/DocumentFields",
+        "unevaluatedProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "vehicle_scope",
+          "details",
+          "line_items",
+          "deadlines",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "DocumentFields": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "registration",
+              "type_approval",
+              "lpg",
+              "ownership",
+              "tax",
+              "inspection",
+              "insurance_policy",
+              "insurance_receipt",
+              "insurance_quote",
+              "insurance_risk",
+              "warranty",
+              "warranty_terms",
+              "work_order",
+              "service_invoice",
+              "parts_purchase",
+              "fuel_receipt",
+              "diagnostic",
+              "alignment",
+              "manual",
+              "other"
+            ]
+          },
+          "vehicle_scope": {
+            "type": "string",
+            "enum": [
+              "tracked",
+              "reference",
+              "unverified"
+            ],
+            "default": "unverified"
+          },
+          "issuer": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "valid_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "valid_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "odometer_km": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z]{3}$",
+            "description": "Three-letter currency code. Required when providing monetary amounts."
+          },
+          "subtotal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "tax": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "total": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "paid_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ]
+            },
+            "maxItems": 200
+          },
+          "line_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "code": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "quantity": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit_price": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "discount_pct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "vat_pct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description"
+              ]
+            },
+            "maxItems": 200
+          },
+          "deadlines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "odometer_km": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "tracked": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Show on the overview when due for the tracked Yaris after review."
+                }
+              },
+              "required": [
+                "label"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "date"
+                  ],
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "odometer_km"
+                  ],
+                  "properties": {
+                    "odometer_km": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              ]
+            },
+            "maxItems": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "needs_review": {
+            "type": "boolean",
+            "default": false
+          },
+          "paperless_doc_id": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9999999999999999999
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original Paperless scan ID. Multiple entries may reference one scan. Returned as text."
           }
         }
       }

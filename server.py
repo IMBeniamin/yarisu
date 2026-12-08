@@ -89,6 +89,9 @@ def present(row):
         result["needs_review"] = bool(result["needs_review"])
     if "full_tank" in result:
         result["full_tank"] = bool(result["full_tank"])
+    for key in ("details", "line_items", "deadlines"):
+        if key in result:
+            result[key] = json.loads(result[key])
     return result
 
 
@@ -153,7 +156,7 @@ def record_common(obj):
     if doc is not None:
         try:
             doc = int(doc)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             raise Problem(400, "paperless_doc_id must be a positive integer")
         if doc < 1:
             raise Problem(400, "paperless_doc_id must be a positive integer")
@@ -162,6 +165,116 @@ def record_common(obj):
         "needs_review": int(needs_review),
         "paperless_doc_id": str(doc) if doc is not None else None,
     }
+
+
+DOCUMENT_KINDS = {
+    "registration": "Registration / libretto",
+    "type_approval": "Type approval / conformity",
+    "lpg": "LPG installation / approval",
+    "ownership": "Purchase / ownership transfer",
+    "tax": "Vehicle tax / bollo",
+    "inspection": "Roadworthiness inspection / revisione",
+    "insurance_policy": "Insurance policy / certificate",
+    "insurance_receipt": "Insurance payment receipt",
+    "insurance_quote": "Insurance quote",
+    "insurance_risk": "Insurance risk certificate",
+    "warranty": "Warranty certificate",
+    "warranty_terms": "Warranty terms",
+    "work_order": "Work order / estimate",
+    "service_invoice": "Service / repair invoice",
+    "parts_purchase": "Parts / tyre purchase",
+    "fuel_receipt": "Fuel receipt",
+    "diagnostic": "Diagnostics / hybrid health check",
+    "alignment": "Wheel alignment report",
+    "manual": "Manual / technical reference",
+    "other": "Other",
+}
+DOCUMENT_SCOPES = ("tracked", "reference", "unverified")
+DOCUMENT_FIELDS = {
+    "kind", "title", "vehicle_scope", "issuer", "reference", "date",
+    "valid_from", "valid_until", "odometer_km", "currency", "subtotal", "tax",
+    "total", "paid_amount", "details", "line_items", "deadlines", "notes",
+    "external_id", "needs_review", "paperless_doc_id",
+}
+
+
+def document_entries(obj, key, fields):
+    rows = obj.get(key, [])
+    if not isinstance(rows, list) or len(rows) > 200:
+        raise Problem(400, f"{key} must be an array of up to 200 entries")
+    if any(not isinstance(row, dict) or set(row) - fields for row in rows):
+        raise Problem(400, f"invalid {key} entry fields")
+    return rows
+
+
+def document_values(obj):
+    if not isinstance(obj, dict) or set(obj) - DOCUMENT_FIELDS:
+        raise Problem(400, "invalid document fields")
+    title = clean_text(obj, "title", maximum=200).strip()
+    if not title:
+        raise Problem(400, "title is required")
+    kind, scope = obj.get("kind"), obj.get("vehicle_scope", "unverified")
+    if kind not in DOCUMENT_KINDS or scope not in DOCUMENT_SCOPES:
+        raise Problem(400, "invalid document kind or vehicle scope")
+    doc_id = obj.get("paperless_doc_id")
+    if doc_id is not None and not (
+        type(doc_id) is int and 0 < doc_id < 10**19
+        or isinstance(doc_id, str) and re.fullmatch(r"[1-9][0-9]{0,18}", doc_id)
+    ):
+        raise Problem(400, "paperless_doc_id must be a positive integer of up to 19 digits")
+    data = {"title": title, "kind": kind, "vehicle_scope": scope, **record_common(obj)}
+    for key in ("issuer", "reference", "notes"):
+        data[key] = clean_text(obj, key, maximum=4000 if key == "notes" else 200)
+    for key in ("date", "valid_from", "valid_until"):
+        data[key] = parse_date(obj.get(key), True)
+    if data["valid_from"] and data["valid_until"] and data["valid_from"] > data["valid_until"]:
+        raise Problem(400, "valid_until must be on or after valid_from")
+    data["odometer_km"] = integer(obj.get("odometer_km"), "odometer_km", True)
+    currency = clean_text(obj, "currency", maximum=3).upper()
+    if currency and not re.fullmatch(r"[A-Z]{3}", currency):
+        raise Problem(400, "currency must be a three-letter currency code")
+    data["currency"] = currency or None
+    amounts = ("subtotal", "tax", "total", "paid_amount")
+    for key in amounts:
+        data[key] = as_number(obj.get(key), key, True)
+
+    details = []
+    for row in document_entries(obj, "details", {"label", "value"}):
+        label = clean_text(row, "label", maximum=120).strip()
+        value = clean_text(row, "value").strip()
+        if not label or not value:
+            raise Problem(400, "each detail needs a label and value")
+        details.append({"label": label, "value": value})
+
+    line_items = []
+    line_numbers = ("quantity", "unit_price", "discount_pct", "vat_pct", "amount")
+    for row in document_entries(obj, "line_items", {"description", "code", "unit", *line_numbers}):
+        line = {"description": clean_text(row, "description", maximum=500).strip()}
+        if not line["description"]:
+            raise Problem(400, "each line item needs a description")
+        for key in ("code", "unit"):
+            line[key] = clean_text(row, key, maximum=100)
+        for key in line_numbers:
+            line[key] = as_number(row.get(key), key, True)
+        line_items.append(line)
+    if not currency and (
+        any(data[key] is not None for key in amounts)
+        or any(row["unit_price"] is not None or row["amount"] is not None for row in line_items)
+    ):
+        raise Problem(400, "currency is required for monetary amounts")
+
+    deadlines = []
+    for row in document_entries(obj, "deadlines", {"label", "date", "odometer_km", "tracked"}):
+        label = clean_text(row, "label", maximum=120).strip()
+        day = parse_date(row.get("date"), True)
+        km = integer(row.get("odometer_km"), "deadline odometer_km", True)
+        tracked = row.get("tracked", False)
+        if not label or (day is None and km is None) or not isinstance(tracked, bool):
+            raise Problem(400, "each deadline needs a label, a date or odometer, and a boolean tracked flag")
+        deadlines.append({"label": label, "date": day, "odometer_km": km, "tracked": tracked})
+    for key, rows in (("details", details), ("line_items", line_items), ("deadlines", deadlines)):
+        data[key] = json.dumps(rows, ensure_ascii=False)
+    return data
 
 
 def fuel_values(obj, partial=False):
@@ -704,6 +817,8 @@ class Handler(BaseHTTPRequestHandler):
                 ],
                 "services": self.list_rows(conn, "services", "date DESC,id DESC", None),
                 "fuel": self.list_rows(conn, "fuel", "date DESC,id DESC", None),
+                "documents": self.list_rows(conn, "documents", "date DESC,id DESC", None),
+                "document_kinds": DOCUMENT_KINDS,
                 "telemetry": self.list_rows(
                     conn, "telemetry", "timestamp DESC,id DESC", 100
                 ),
@@ -758,6 +873,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.records(conn, route, "fuel")
         if route in ("/services", "/services/bulk") or route.startswith("/services/"):
             return self.records(conn, route, "services")
+        if route == "/documents" or route.startswith("/documents/"):
+            return self.documents(conn, route)
         if route == "/telemetry" or route == "/telemetry/csv":
             return self.telemetry_route(conn, route)
         if route == "/settings":
@@ -771,6 +888,51 @@ class Handler(BaseHTTPRequestHandler):
         if limit is not None:
             return [present(r) for r in conn.execute(sql + " LIMIT ?", (limit,))]
         return [present(r) for r in conn.execute(sql)]
+
+    def documents(self, conn, route):
+        if route == "/documents" and self.command == "GET":
+            return self.list_rows(conn, "documents", "date DESC,id DESC", None), 200
+        if route in ("/documents", "/documents/bulk"):
+            if self.command != "POST":
+                raise Problem(405, "method not allowed")
+            obj = self.body()
+            if route == "/documents":
+                return insert_idempotent(conn, "documents", document_values(obj)), 201
+            rows = obj.get("records") if isinstance(obj, dict) else obj
+            if not isinstance(rows, list) or len(rows) > 500:
+                raise Problem(400, "bulk body must contain up to 500 records")
+            records = [
+                insert_idempotent(conn, "documents", document_values(row))
+                for row in rows
+            ]
+            return {"records": records, "count": len(records)}, 201
+        match = re.fullmatch(r"/documents/(\d+)", route)
+        if not match:
+            raise Problem(404, "route not found")
+        ident = match.group(1)
+        if self.command == "PATCH":
+            obj = self.body()
+            if not isinstance(obj, dict) or not obj or set(obj) - DOCUMENT_FIELDS:
+                raise Problem(400, "invalid document fields")
+        if self.command in ("PATCH", "DELETE"):
+            conn.execute("BEGIN IMMEDIATE")
+        row = present(conn.execute("SELECT * FROM documents WHERE id=?", (ident,)).fetchone())
+        if row is None:
+            raise Problem(404, "document not found")
+        if self.command == "GET":
+            return row, 200
+        if self.command == "DELETE":
+            conn.execute("DELETE FROM documents WHERE id=?", (ident,))
+            return {"deleted": True}, 200
+        if self.command == "PATCH":
+            data = document_values({**{k: row[k] for k in DOCUMENT_FIELDS}, **obj})
+            conn.execute(
+                "UPDATE documents SET " + ",".join(f"{key}=?" for key in data)
+                + ",updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                [*data.values(), ident],
+            )
+            return present(conn.execute("SELECT * FROM documents WHERE id=?", (ident,)).fetchone()), 200
+        raise Problem(405, "method not allowed")
 
     def items(self, conn, route):
         tail = route.removeprefix("/items")
@@ -1168,6 +1330,7 @@ class Handler(BaseHTTPRequestHandler):
                     present(r)
                     for r in conn.execute("SELECT * FROM telemetry ORDER BY id")
                 ],
+                "documents": self.list_rows(conn, "documents", "id", None),
                 "settings": {
                     r[0]: json.loads(r[1])
                     for r in conn.execute("SELECT key,value FROM settings")
@@ -1189,7 +1352,7 @@ class Handler(BaseHTTPRequestHandler):
             }
             if (
                 not isinstance(obj, dict)
-                or set(obj) != required
+                or not required <= set(obj) <= required | {"documents"}
                 or obj.get("version") != 1
             ):
                 raise Problem(400, "invalid or incomplete backup format")
@@ -1389,9 +1552,30 @@ class Handler(BaseHTTPRequestHandler):
                 telemetry_values(snapshot)
             if any(len(ids) != len(obj[table]) for table, ids in record_ids.items()):
                 raise Problem(400, "backup contains duplicate record ids")
+            documents = obj.get("documents", [])
+            if not isinstance(documents, list):
+                raise Problem(400, "backup documents must be an array")
+            document_rows = {}
+            for entry in documents:
+                if not isinstance(entry, dict) or not all(
+                    isinstance(entry.get(key), str) for key in ("created_at", "updated_at")
+                ):
+                    raise Problem(400, "backup document fields are invalid")
+                ident = integer(entry.get("id"), "document id", minimum=1)
+                if ident in document_rows:
+                    raise Problem(400, "backup contains duplicate document ids")
+                document_rows[ident] = {
+                    **document_values({
+                        key: value for key, value in entry.items()
+                        if key not in {"id", "created_at", "updated_at"}
+                    }),
+                    "created_at": entry["created_at"],
+                    "updated_at": entry["updated_at"],
+                }
             if "paperless_base_url" in obj["settings"]:
                 paperless_base(obj["settings"]["paperless_base_url"])
             conn.execute("DELETE FROM telemetry")
+            conn.execute("DELETE FROM documents")
             conn.execute("DELETE FROM fuel")
             conn.execute("DELETE FROM services")
             conn.execute("DELETE FROM maintenance_items")
@@ -1492,6 +1676,11 @@ class Handler(BaseHTTPRequestHandler):
             for k, v in (obj.get("settings") or {}).items():
                 conn.execute(
                     "INSERT INTO settings(key,value) VALUES(?,?)", (k, json.dumps(v))
+                )
+            for ident, values in document_rows.items():
+                conn.execute(
+                    f"INSERT INTO documents(id,{','.join(values)}) VALUES(?,{','.join('?' for _ in values)})",
+                    [ident, *values.values()],
                 )
             return {"restored": True}, 200
         raise Problem(405, "method not allowed")

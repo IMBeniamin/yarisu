@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode=$(zenity --list --title='Scan to Paperless' --width=500 --height=245 \
+    --text='Place one document on the Epson, then choose its scan source.' \
+    --column=Mode --column=Source --hide-column=1 --print-column=1 \
+    adf 'Feeder · loose, single-sided pages' \
+    glass 'Flatbed · attached or fragile receipts' \
+    fine 'Flatbed · faded or very small text at 600 dpi') || exit 0
+
+case "$mode" in
+    adf) args=(ADF) ;;
+    glass) args=(Flatbed 1) ;;
+    fine) args=(--fine Flatbed 1) ;;
+    *) exit 2 ;;
+esac
+scanner=$(dirname -- "$(realpath -- "$0")")/scan-to-yarisu
+umask 077
+logdir="${XDG_STATE_HOME:-$HOME/.local/state}/paperless-scanner"
+mkdir -p "$logdir"
+log=$(mktemp "$logdir/desktop-XXXXXXXX.log")
+set +e
+"$scanner" --paperless "${args[@]}" >"$log" 2>&1 &
+scan_pid=$!
+{
+    while kill -0 "$scan_pid" 2>/dev/null; do
+        printf '# Scanning on the Epson. The PDF will go to Paperless.\n'
+        sleep 0.5
+    done
+    printf '100\n'
+} | zenity --progress --title='Scan to Paperless' --pulsate --no-cancel --auto-close
+wait "$scan_pid"
+result=$?
+set -e
+if (( result == 0 )); then
+    notify-send 'Scan queued for Paperless' "$(tail -n 1 "$log")"
+else
+    zenity --error --title='Scan to Paperless' --text="The scan did not finish. Details: $log"
+fi
+exit "$result"

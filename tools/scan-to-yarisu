@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Scan one physical document per invocation. Paperless receives the completed PDF.
+set -euo pipefail
+umask 077
+usage() {
+    echo 'Usage: scan-to-yarisu [--archive|--paperless] [--fine] [--both-sides] [ADF|Flatbed] [expected pages or sheets]' >&2
+    exit 2
+}
+
+marker=yarisu
+dpi=300
+both_sides=false
+while [[ ${1:-} == --* ]]; do
+    case "$1" in
+        --archive) marker=cararchive ;;
+        --paperless) marker=paperless ;;
+        --fine) dpi=600 ;;
+        --both-sides) both_sides=true ;;
+        *) usage ;;
+    esac
+    shift
+done
+(( $# <= 2 )) || usage
+source=${1:-ADF}
+expected=${2:-}
+device=${YARISU_SCANNER:-escl:https://192.168.100.105:443}
+spool=${YARISU_SCAN_SPOOL:-"$HOME/.local/share/paperless-scanner"}
+case "$source" in ADF|Flatbed) ;; *) usage ;; esac
+if [[ -n "$expected" && ! "$expected" =~ ^[1-9][0-9]*$ ]]; then
+    echo 'Expected pages or sheets must be a positive integer.' >&2
+    exit 2
+fi
+if $both_sides && [[ ! -t 0 ]]; then
+    echo 'Two-sided capture needs a terminal so you can flip or reload the sheets.' >&2
+    exit 2
+fi
+mkdir -p "$spool"
+exec 9>"$spool/.yarisu-scan.lock"
+flock -n 9 || { echo 'A Yarisu scan is already running.' >&2; exit 1; }
+scratch=$(mktemp -d "$spool/.yarisu-XXXXXXXX")
+trap 'outcome=$?; if [[ $outcome -eq 0 ]]; then rm -rf -- "$scratch"; else printf "Unpublished scan files kept in %s\n" "$scratch" >&2; fi' EXIT
+shopt -s nullglob
+capture() {
+    local prefix=$1
+    shift
+    scanimage -d "$device" --source "$source" --mode Color --resolution "$dpi" --format=tiff \
+        --batch="$scratch/$prefix-%04d.tiff" "$@"
+}
+check_pages() {
+    local actual=$1 requested=$2
+    if (( actual == 0 )) || [[ -n "$requested" && "$actual" -ne "$requested" ]]; then
+        printf 'Captured %s page(s), expected %s. The PDF was not queued.\n' "$actual" "${requested:-at least one}" >&2
+        exit 1
+    fi
+}
+if [[ "$source" == Flatbed ]]; then
+    expected=${expected:-1}
+    if $both_sides; then
+        expected=$((expected * 2))
+    fi
+    batch=(--batch-count="$expected")
+    if (( expected > 1 )); then batch+=(--batch-prompt); fi
+    capture page "${batch[@]}"
+    pages=("$scratch"/page-*.tiff)
+    check_pages "${#pages[@]}" "$expected"
+elif $both_sides; then
+    capture front
+    fronts=("$scratch"/front-*.tiff)
+    check_pages "${#fronts[@]}" "$expected"
+    printf 'Reload all %s sheets with their backs facing up, keeping the first sheet first. Press Enter to scan the backs.\n' "${#fronts[@]}"
+    read -r
+    capture back
+    backs=("$scratch"/back-*.tiff)
+    check_pages "${#backs[@]}" "${#fronts[@]}"
+    pages=()
+    for i in "${!fronts[@]}"; do
+        pages+=("${fronts[i]}" "${backs[i]}")
+    done
+else
+    capture page
+    pages=("$scratch"/page-*.tiff)
+    check_pages "${#pages[@]}" "$expected"
+fi
+tiffcp -c lzw "${pages[@]}" "$scratch/all.tiff"
+tiff2pdf -j -q 92 -o "$scratch/document.pdf" "$scratch/all.tiff"
+[[ $(pdfinfo "$scratch/document.pdf" | awk '/^Pages:/ {print $2}') == "${#pages[@]}" ]]
+suffix=$(od -vAn -N6 -tx1 /dev/urandom | tr -d ' \n')
+name="scan_$(date +%Y-%m-%d_%H%M%S)_${marker}_$suffix.pdf"
+mv -- "$scratch/document.pdf" "$spool/$name"
+printf 'Queued %s (%s page(s))\n' "$name" "${#pages[@]}"
