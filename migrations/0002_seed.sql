@@ -19,6 +19,7 @@ INSERT OR IGNORE INTO maintenance_items (name, category, interval_km, interval_m
 INSERT OR IGNORE INTO maintenance_items (name, category, interval_km, interval_months, notes, priority) VALUES ('12V Aux Battery (35Ah AGM)', 'CONSUMABLE', NULL, 48, 'Under rear seat, monitor resting voltage.', 100);
 INSERT OR IGNORE INTO maintenance_items (name, category, interval_km, interval_months, notes, priority) VALUES ('Revisione Auto', 'LEGAL', NULL, 24, 'Mandatory every two years after year four in Italy.', 100);
 INSERT OR IGNORE INTO maintenance_items (name, category, interval_km, interval_months, notes, priority) VALUES ('Sostituzione Bombola GPL', 'LEGAL', NULL, 120, 'Mandatory every ten years from install date (ECE R67).', 100);
-INSERT OR IGNORE INTO maintenance_items (name, category, interval_km, interval_months, notes, priority) VALUES ('Assicurazione / Bollo', 'LEGAL', NULL, 12, 'Annual renewal.', 100);
+INSERT OR IGNORE INTO maintenance_items (name, category, interval_km, interval_months, notes, priority) VALUES ('Assicurazione (RCA)', 'LEGAL', NULL, 12, 'Annual RCA insurance policy renewal.', 100);
+INSERT OR IGNORE INTO maintenance_items (name, category, interval_km, interval_months, notes, priority) VALUES ('Bollo Auto', 'LEGAL', NULL, 12, 'Annual regional road tax (tassa automobilistica).', 100);
 
 INSERT OR IGNORE INTO services (item_id, item_name, date, odometer_km, cost_eur, notes, external_id, needs_review, paperless_doc_id) SELECT id, 'Engine Oil & Filter', NULL, 161209, NULL, 'Owner''s December 2026 baseline. Service date and cost unknown.', 'seed:initial-oil', 0, NULL FROM maintenance_items WHERE name = 'Engine Oil & Filter' AND NOT EXISTS (SELECT 1 FROM services);

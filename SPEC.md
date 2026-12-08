@@ -36,7 +36,8 @@ Use the `yarisu` GitHub repository (`IMBeniamin/yarisu`). Host both the static f
 | 12V Aux Battery (35Ah AGM) | CONSUMABLE | | 48 | Under rear seat, monitor resting voltage. |
 | Revisione Auto | LEGAL | | 24 | Mandatory every two years after year four in Italy. |
 | Sostituzione Bombola GPL | LEGAL | | 120 | Mandatory every ten years from install date (ECE R67). |
-| Assicurazione / Bollo | LEGAL | | 12 | Annual renewal. |
+| Assicurazione (RCA) | LEGAL | | 12 | Annual RCA insurance policy renewal. |
+| Bollo Auto | LEGAL | | 12 | Annual regional road tax (tassa automobilistica). |
 
 ## Maintenance and fuel
 

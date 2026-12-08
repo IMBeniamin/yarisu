@@ -93,11 +93,18 @@
       "notes": "Mandatory every ten years from install date (ECE R67)."
     },
     {
-      "name": "Assicurazione / Bollo",
+      "name": "Assicurazione (RCA)",
       "category": "LEGAL",
       "interval_km": null,
       "interval_months": 12,
-      "notes": "Annual renewal."
+      "notes": "Annual RCA insurance policy renewal."
+    },
+    {
+      "name": "Bollo Auto",
+      "category": "LEGAL",
+      "interval_km": null,
+      "interval_months": 12,
+      "notes": "Annual regional road tax (tassa automobilistica)."
     }
   ],
   "services": [
