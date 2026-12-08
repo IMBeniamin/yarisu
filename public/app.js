@@ -299,9 +299,24 @@
 
   function priorityBadge(item) {
     const p = priorityRank(item);
-    if (p <= 20) return '<span class="status-pill pill-red" style="font-size:10px;padding:1px 6px">CRITICAL</span>';
-    if (p <= 60) return '<span class="status-pill pill-blue" style="font-size:10px;padding:1px 6px">HIGH</span>';
+    if (p <= 20) return '<span class="status-pill pill-neutral" style="font-size:10px;padding:1px 6px;font-weight:700">CRITICAL</span>';
+    if (p <= 60) return '<span class="status-pill pill-neutral" style="font-size:10px;padding:1px 6px">HIGH</span>';
     return "";
+  }
+
+  function visualTone(item, s) {
+    const p = priorityRank(item);
+    if (s.status === "overdue") {
+      if (p <= 20) return { fill: "over", text: "overdue", pill: "pill-red", label: "OVERDUE" };
+      if (p <= 60) return { fill: "warn", text: "soon", pill: "pill-amber", label: "OVERDUE" };
+      return { fill: "unknown", text: "unknown", pill: "pill-neutral", label: "DUE" };
+    }
+    if (s.status === "soon") {
+      if (p <= 60) return { fill: "warn", text: "soon", pill: "pill-amber", label: "SOON" };
+      return { fill: "unknown", text: "unknown", pill: "pill-neutral", label: "SOON" };
+    }
+    if (s.status === "ok") return { fill: "", text: "ok", pill: "pill-green", label: "OK" };
+    return { fill: "unknown", text: "unknown", pill: "pill-neutral", label: "UNKNOWN" };
   }
 
   function estCostText(item) {
@@ -360,7 +375,7 @@
 
   function progress(i, s) {
     const width = s.status === "unknown" ? 0 : Math.max(4, Math.min(100, s.pct));
-    const fillCls = s.status === "overdue" ? "over" : s.status === "soon" ? "warn" : s.status === "unknown" ? "unknown" : "";
+    const fillCls = visualTone(i, s).fill;
     const rightText =
       i.age_km != null
         ? `${fmt(i.age_km)} km ago`
@@ -700,9 +715,15 @@
       btn("Log service", "service-select", "btn", ICONS.plus) +
       btn("Update odometer", "odometer-edit", "btn", ICONS.gauge);
 
+    const critOverdue = sorted.filter((i) => statusFor(i).status === "overdue" && priorityRank(i) <= 20).length;
+    const otherDue = c.overdue - critOverdue + c.soon;
+    const maintSub = critOverdue
+      ? `${critOverdue} critical · ${otherDue} other due · ${c.ok} ok`
+      : `${c.overdue} due · ${c.soon} soon · ${c.ok} ok`;
+    const maintIconCls = critOverdue ? "red" : c.overdue || c.soon ? "amber" : "green";
     const kpis = `<div class="grid metric-grid">
       ${metric("ODOMETER", `${fmt(odo)} <span class="metric-unit">km</span>`, "Click to update reading", ICONS.gauge, "blue", "", 'data-action="odometer-edit"')}
-      ${metric("MAINTENANCE", String(c.overdue + c.soon), `${c.overdue} overdue · ${c.soon} soon · ${c.ok} ok`, ICONS.alert, c.overdue ? "red" : c.soon ? "amber" : "green", c.overdue ? "alert" : "", 'data-view="maintenance"')}
+      ${metric("MAINTENANCE", String(critOverdue || c.overdue + c.soon), maintSub, ICONS.alert, maintIconCls, critOverdue ? "alert" : "", 'data-view="maintenance"')}
       ${metric("FUEL COST / 100 KM", cost === null ? "—" : euro(cost), costInfo.distance_km ? `${fmt(costInfo.distance_km)} km · ${windowLabel()}` : `Blended · ${windowLabel()}`, ICONS.euro, "green", "", 'data-view="fuel"')}
       ${metric("LATEST GPL RUN", lastGpl ? `${fmt(lastGpl.l_per_100km, 1)} <span class="metric-unit">L/100 km</span>` : "—", lastGpl ? `${fmt(lastGpl.km_per_litre, 1)} km/L · ${dateFmt(lastGpl.end_date)}` : "Add full-tank fill-ups", ICONS.fuel, "amber", "", 'data-view="fuel"')}
     </div>`;
@@ -711,13 +732,14 @@
       .slice(0, 7)
       .map((i) => {
         const s = statusFor(i);
+        const tone = visualTone(i, s);
         return `<div class="maint-row">
           <div>
             <button type="button" class="maint-name-btn" data-action="item-details" data-id="${escapeHtml(i.id)}">${escapeHtml(i.name)}</button>
             <div class="maint-category" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${escapeHtml(i.category || "MAINTENANCE")} ${priorityBadge(i)}${estCostText(i) ? `<span>· ${escapeHtml(estCostText(i))}</span>` : ""}</div>
           </div>
           ${progress(i, s)}
-          <div class="due-status ${s.status}">${escapeHtml(dueText(i, s))}</div>
+          <div class="due-status ${tone.text}">${escapeHtml(dueText(i, s))}</div>
           <button type="button" class="row-action" data-action="service" data-id="${escapeHtml(i.id)}">+ Log</button>
         </div>`;
       })
@@ -736,7 +758,7 @@
         lastDate && lastDate !== kmDate ? `Latest dated service: ${dateFmt(lastDate)}.` : "",
         note,
       ].filter(Boolean);
-      focusCard = `<div class="card section-card alert-card ${fs.status === "overdue" ? "critical" : ""}">
+      focusCard = `<div class="card section-card alert-card ${fs.status === "overdue" && priorityRank(focusItem) <= 20 ? "critical" : ""}">
         <p class="alert-title">${fs.status === "overdue" ? "Current maintenance focus" : "Coming up next"}</p>
         <p class="alert-text">${escapeHtml(parts.join(" "))}</p>
         <button type="button" class="link-button" data-action="service" data-id="${escapeHtml(focusItem.id)}">Log ${escapeHtml(focusItem.name)} →</button>
@@ -1103,14 +1125,7 @@
     return list
       .map((i) => {
         const s = statusFor(i);
-        const pillCls =
-          s.status === "overdue"
-            ? "pill-red"
-            : s.status === "soon"
-              ? "pill-amber"
-              : s.status === "ok"
-                ? "pill-green"
-                : "pill-neutral";
+        const tone = visualTone(i, s);
         const intervalTxt =
           [i.interval_km ? `${fmt(i.interval_km)} km` : "", i.interval_months ? `${fmt(i.interval_months)} mo` : ""]
             .filter(Boolean)
@@ -1124,8 +1139,8 @@
           <td>${escapeHtml(intervalTxt)}</td>
           <td>${estCostText(i) || '<span class="muted">—</span>'}</td>
           <td>${lastCompleted(i)}</td>
-          <td style="min-width:150px">${progress(i, s)}<div class="due-status ${s.status}" style="text-align:left;margin-top:3px">${escapeHtml(dueText(i, s))}</div></td>
-          <td><span class="status-pill ${pillCls}">${s.status.toUpperCase()}</span></td>
+          <td style="min-width:150px">${progress(i, s)}<div class="due-status ${tone.text}" style="text-align:left;margin-top:3px">${escapeHtml(dueText(i, s))}</div></td>
+          <td><span class="status-pill ${tone.pill}">${tone.label}</span></td>
           <td>
             <div class="table-actions">
               <button type="button" class="table-action" data-action="item-details" data-id="${escapeHtml(i.id)}" title="Details &amp; history">${ICONS.info}</button>
@@ -2102,8 +2117,7 @@
       [item.interval_km ? `${fmt(item.interval_km)} km` : "", item.interval_months ? `${fmt(item.interval_months)} months` : ""]
         .filter(Boolean)
         .join(" · ") || "No interval configured";
-    const pillCls =
-      s.status === "overdue" ? "pill-red" : s.status === "soon" ? "pill-amber" : s.status === "ok" ? "pill-green" : "pill-neutral";
+    const pillCls = visualTone(item, s).pill;
 
     const body = `<div class="detail-spec">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
