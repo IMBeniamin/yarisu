@@ -82,6 +82,8 @@ export const TOOLS: ToolDefinition[] = [
       item_id: { type: "integer", minimum: 1 },
       item_name: { type: "string", maxLength: 200 },
       date: { type: "string", format: "date" },
+      valid_from: { type: "string", format: "date" },
+      valid_until: { type: "string", format: "date" },
       odometer_km: { type: "integer", minimum: 0 },
       cost_eur: { type: "number", minimum: 0 },
       notes: { type: "string" },

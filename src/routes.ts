@@ -429,6 +429,8 @@ export async function createRecords(
     "item_id",
     "item_name",
     "date",
+    "valid_from",
+    "valid_until",
     "odometer_km",
     "cost_eur",
     "notes",
@@ -574,6 +576,8 @@ async function handleRecords(
         "item_id",
         "item_name",
         "date",
+        "valid_from",
+        "valid_until",
         "odometer_km",
         "cost_eur",
         "notes",
@@ -1013,10 +1017,11 @@ async function handleBackup(
       "created_at",
       "updated_at",
     ];
+    const serviceAllowedBackup = new Set([...serviceReq, "valid_from", "valid_until"]);
     const services = obj.services as unknown[];
     const serviceVals: Array<{ id: number; vals: Record<string, unknown>; created_at: string; updated_at: string }> = [];
     for (const svc of services) {
-      if (!isPlainObject(svc) || Object.keys(svc).some((k) => !serviceReq.includes(k))) {
+      if (!isPlainObject(svc) || Object.keys(svc).some((k) => !serviceAllowedBackup.has(k))) {
         throw new Problem(400, "backup service fields are invalid");
       }
       if (serviceReq.some((k) => !(k in svc))) {
@@ -1197,13 +1202,15 @@ async function handleBackup(
       stmts.push(
         db
           .prepare(
-            "INSERT INTO services(id,item_id,item_name,date,odometer_km,cost_eur,notes,external_id,needs_review,paperless_doc_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO services(id,item_id,item_name,date,valid_from,valid_until,odometer_km,cost_eur,notes,external_id,needs_review,paperless_doc_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           )
           .bind(
             id,
             dbValue(vals.item_id),
             dbValue(vals.item_name),
             dbValue(vals.date),
+            dbValue(vals.valid_from),
+            dbValue(vals.valid_until),
             dbValue(vals.odometer_km),
             dbValue(vals.cost_eur),
             dbValue(vals.notes),

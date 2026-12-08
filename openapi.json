@@ -1356,6 +1356,20 @@
             ],
             "format": "date"
           },
+          "valid_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "valid_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
           "odometer_km": {
             "type": [
               "integer",
@@ -1705,6 +1719,20 @@
             "maxLength": 200
           },
           "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "valid_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "valid_until": {
             "type": [
               "string",
               "null"

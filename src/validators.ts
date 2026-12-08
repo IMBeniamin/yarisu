@@ -423,7 +423,16 @@ export function fuelValues(obj: Record<string, unknown>, partial = false): Recor
 
 export function serviceValues(obj: Record<string, unknown>, partial = false): Record<string, unknown> {
   const data: Record<string, unknown> = {};
-  for (const key of ["item_id", "item_name", "date", "odometer_km", "cost_eur", "notes"] as const) {
+  for (const key of [
+    "item_id",
+    "item_name",
+    "date",
+    "valid_from",
+    "valid_until",
+    "odometer_km",
+    "cost_eur",
+    "notes",
+  ] as const) {
     if (partial && !(key in obj)) continue;
     if (key === "item_id") {
       data[key] = integer(obj[key], key, true, 1);
@@ -433,7 +442,7 @@ export function serviceValues(obj: Record<string, unknown>, partial = false): Re
         throw new Problem(400, "item_name is required (max 200 characters)");
       }
       data[key] = value.trim();
-    } else if (key === "date") {
+    } else if (key === "date" || key === "valid_from" || key === "valid_until") {
       data[key] = parseDate(obj[key], true);
     } else if (key === "odometer_km") {
       data[key] = integer(obj[key], key, true);
@@ -442,6 +451,9 @@ export function serviceValues(obj: Record<string, unknown>, partial = false): Re
     } else {
       data[key] = cleanText(obj, key);
     }
+  }
+  if (data.valid_from && data.valid_until && String(data.valid_from) > String(data.valid_until)) {
+    throw new Problem(400, "valid_until must be on or after valid_from");
   }
   const common = recordCommon(obj);
   if (!partial) {

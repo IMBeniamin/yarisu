@@ -330,15 +330,25 @@
     return s.status === "soon" ? "Due soon" : "On track";
   }
 
+  function validityText(s) {
+    if (!s) return "";
+    if (s.valid_from && s.valid_until) return `${dateFmt(s.valid_from)} – ${dateFmt(s.valid_until)}`;
+    if (s.valid_until) return `Until ${dateFmt(s.valid_until)}`;
+    if (s.valid_from) return `From ${dateFmt(s.valid_from)}`;
+    return "";
+  }
+
   function progress(i, s) {
     const width = s.status === "unknown" ? 0 : Math.max(4, Math.min(100, s.pct));
     const fillCls = s.status === "overdue" ? "over" : s.status === "soon" ? "warn" : s.status === "unknown" ? "unknown" : "";
     const rightText =
       i.age_km != null
         ? `${fmt(i.age_km)} km ago`
-        : i.last_service?.date
-          ? dateFmt(i.last_service.date)
-          : "";
+        : i.due_date || i.last_service?.valid_until
+          ? `Due ${dateFmt(i.due_date || i.last_service.valid_until)}`
+          : i.last_service?.date
+            ? dateFmt(i.last_service.date)
+            : "";
     return `<div><div class="progress-track"><div class="progress-fill ${fillCls}" style="width:${width}%"></div></div><div class="progress-caption"><span>${s.status === "unknown" ? "No baseline" : `${fmt(s.pct)}% interval`}</span><span>${escapeHtml(rightText)}</span></div></div>`;
   }
 
@@ -1056,7 +1066,11 @@
   function lastCompleted(item) {
     const km = num(item.last_service_odometer_km);
     const date = item.last_service?.date;
-    if (km === null) return date ? dateFmt(date) : '<span class="muted">Unknown</span>';
+    const validity = validityText(item.last_service);
+    if (km === null) {
+      if (!date && !validity) return '<span class="muted">Unknown</span>';
+      return `${date ? dateFmt(date) : '<span class="muted">Paid</span>'}${validity ? `<div class="cell-sub">${escapeHtml(validity)}</div>` : ""}`;
+    }
     const sameService = date && date === item.last_service_odometer_date;
     return `${fmt(km)} km${date ? `<div class="cell-sub">${sameService ? "" : "Latest dated "}${dateFmt(date)}</div>` : ""}`;
   }
@@ -1164,8 +1178,9 @@
           : x.external_id
             ? '<span class="status-pill pill-blue">Imported</span>'
             : '<span class="muted">Manual</span>';
+        const validity = validityText(x);
         return `<tr>
-          <td>${x.date ? dateFmt(x.date) : '<span class="muted">Date unknown</span>'}${x.needs_review ? ' <span class="needs-review">Review</span>' : ""}</td>
+          <td>${x.date ? dateFmt(x.date) : '<span class="muted">Date unknown</span>'}${x.needs_review ? ' <span class="needs-review">Review</span>' : ""}${validity ? `<div class="cell-sub">${escapeHtml(validity)}</div>` : ""}</td>
           <td>${escapeHtml(x.item_name || itemName(x.item_id))}</td>
           <td>${isPresent(x.odometer_km) ? `${fmt(x.odometer_km)} km` : "—"}</td>
           <td>${euro(x.total_eur ?? x.cost_eur)}</td>
@@ -1950,14 +1965,26 @@
   function serviceModal(itemId, record) {
     const x = record || {};
     const sel = itemId || x.item_id || items()[0]?.id || "";
+    const initialItem = itemRecord(sel);
+    const initialUsesKm = num(initialItem?.interval_km) !== null;
+    const initialOdo = record ? x.odometer_km : initialUsesKm ? vehicle().odometer_km : "";
+    const hasInitialValidity = Boolean(x.valid_from || x.valid_until);
     const opts = items().map((i) => [String(i.id), i.name]);
     const form = modal(
       record ? "Edit service" : "Log service",
       `<div class="form-grid">
         ${selectField("Maintenance item", "item_id", opts, String(sel), "required")}
-        ${field("Date", "date", x.date || (record ? "" : todayISO()), "date", record ? "" : "required")}
-        ${field("Odometer (km)", "odometer_km", x.odometer_km ?? vehicle().odometer_km, "number", 'min="0" step="1"')}
+        ${field("Date", "date", x.date || (record ? "" : todayISO()), "date")}
+        ${field("Odometer (km)", "odometer_km", initialOdo, "number", 'min="0" step="1" placeholder="Optional"')}
         ${field("Total cost (€)", "cost_eur", x.cost_eur, "number", 'min="0" step="0.01" placeholder="Optional"')}
+        ${field("Valid from", "valid_from", x.valid_from || "", "date")}
+        ${field("Valid until (due date)", "valid_until", x.valid_until || "", "date")}
+        <div class="field wide" data-validity-hint>
+          <span class="field-hint">When <b>Valid until</b> is set, Yarisu uses it as the exact due date instead of adding interval months.</span>
+        </div>
+        <div class="field wide" data-validity-toggle-wrap>
+          <label class="checkbox-line"><input type="checkbox" data-validity-toggle ${hasInitialValidity ? "checked" : ""}> Add validity / expiry period</label>
+        </div>
         ${field("Paperless document ID", "paperless_doc_id", x.paperless_doc_id, "text", 'inputmode="numeric" pattern="[1-9][0-9]{0,18}" placeholder="Optional integer ID"')}
         ${field("External ID (optional)", "external_id", x.external_id, "text", "maxlength=200")}
         ${textarea("Notes", "notes", x.notes || "", "maxlength=4000")}
@@ -1966,8 +1993,58 @@
         </div>
       </div>`,
     );
+
+    const itemSelect = form.elements.item_id;
+    const dateInput = form.elements.date;
+    const dateLabel = dateInput.closest(".field").querySelector("label");
+    const odoWrap = form.elements.odometer_km.closest(".field");
+    const validFromWrap = form.elements.valid_from.closest(".field");
+    const validUntilWrap = form.elements.valid_until.closest(".field");
+    const validityHint = form.querySelector("[data-validity-hint]");
+    const validityToggleWrap = form.querySelector("[data-validity-toggle-wrap]");
+    const validityToggle = form.querySelector("[data-validity-toggle]");
+
+    let odoTouched = Boolean(record);
+    form.elements.odometer_km.addEventListener("input", () => {
+      odoTouched = true;
+    });
+
+    function syncItemMode() {
+      const selected = itemRecord(itemSelect.value);
+      const isLegal = String(selected?.category || "").toUpperCase() === "LEGAL";
+      const usesKm = num(selected?.interval_km) !== null;
+      const showValidity = isLegal || validityToggle.checked || Boolean(form.elements.valid_from.value || form.elements.valid_until.value);
+
+      dateLabel.textContent = isLegal ? "Payment / done date" : "Date";
+      const hideOdo = isLegal && !form.elements.odometer_km.value;
+      odoWrap.hidden = hideOdo;
+      if (!odoTouched) {
+        form.elements.odometer_km.value = usesKm && vehicle().odometer_km != null ? String(vehicle().odometer_km) : "";
+        odoWrap.hidden = isLegal;
+      }
+
+      validFromWrap.hidden = !showValidity;
+      validUntilWrap.hidden = !showValidity;
+      validityHint.hidden = !showValidity;
+      validityToggleWrap.hidden = isLegal;
+    }
+
+    itemSelect.addEventListener("change", syncItemMode);
+    validityToggle.addEventListener("change", syncItemMode);
+    syncItemMode();
+
     form.onsubmit = (e) => {
       e.preventDefault();
+      const vf = form.elements.valid_from.value;
+      const vu = form.elements.valid_until.value;
+      if (vf && vu && vu < vf) {
+        toast("Valid until must be on or after Valid from", true);
+        return;
+      }
+      if (!form.elements.date.value && !vu && !form.elements.odometer_km.value) {
+        toast("Enter a date, validity date, or odometer reading", true);
+        return;
+      }
       submitForm(form, record ? `/ui/services/${record.id}` : "/ui/services", record ? "PATCH" : "POST");
     };
   }
@@ -2005,15 +2082,22 @@
         rows.length
           ? `<div class="item-history">${rows
               .map(
-                (x) =>
-                  `<div class="item-history-row">
+                (x) => {
+                  const meta = [];
+                  const validity = validityText(x);
+                  if (validity) meta.push(`Valid ${validity}`);
+                  if (isPresent(x.odometer_km)) meta.push(`${fmt(x.odometer_km)} km`);
+                  else if (num(item.interval_km) !== null) meta.push("Odometer unknown");
+                  meta.push(euro(x.cost_eur));
+                  return `<div class="item-history-row">
                     <div>
                       <b>${x.date ? dateFmt(x.date) : "Date unknown"}</b>
-                      <small>${isPresent(x.odometer_km) ? `${fmt(x.odometer_km)} km` : "Odometer unknown"} · ${euro(x.cost_eur)}</small>
+                      <small>${escapeHtml(meta.join(" · "))}</small>
                       ${x.notes ? `<p>${escapeHtml(x.notes)}</p>` : ""}
                     </div>
                     <div class="actions">${x.paperless_doc_id ? paperlessLink(x.paperless_doc_id, "text") : ""}</div>
-                  </div>`,
+                  </div>`;
+                },
               )
               .join("")}</div>`
           : '<div class="empty-state" style="padding:20px">No service history recorded for this item yet.</div>'
@@ -2487,10 +2571,12 @@
 
   function historyCsv() {
     return [
-      "date,item_name,odometer_km,cost_eur,paperless_doc_id,needs_review,notes",
+      "date,valid_from,valid_until,item_name,odometer_km,cost_eur,paperless_doc_id,needs_review,notes",
       ...filteredHistory().map((x) =>
         [
           x.date,
+          x.valid_from,
+          x.valid_until,
           x.item_name || itemName(x.item_id),
           x.odometer_km,
           x.total_eur ?? x.cost_eur,

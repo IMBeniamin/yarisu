@@ -227,4 +227,43 @@ describe("ServerRouteTests", () => {
     const vehicle = await api("GET", "/vehicle");
     expect(vehicle.data.odometer_km).toBe(185000);
   });
+
+  it("stores, validates, patches, and backs up service validity periods", async () => {
+    const invalid = await api("POST", "/services", {
+      item_name: "Bollo Auto",
+      date: "2026-06-01",
+      valid_from: "2027-05-01",
+      valid_until: "2026-04-30",
+      cost_eur: 193.12,
+    });
+    expect(invalid.status).toBe(400);
+
+    const created = await api("POST", "/services", {
+      item_name: "Bollo Auto",
+      date: "2026-06-01",
+      valid_from: "2026-05-01",
+      valid_until: "2027-04-30",
+      cost_eur: 193.12,
+    });
+    expect(created.status).toBe(201);
+    expect(created.data.valid_from).toBe("2026-05-01");
+    expect(created.data.valid_until).toBe("2027-04-30");
+
+    const patched = await api("PATCH", `/services/${created.data.id}`, {
+      valid_until: "2027-05-31",
+    });
+    expect(patched.status).toBe(200);
+    expect(patched.data.valid_until).toBe("2027-05-31");
+
+    const backup = await api("GET", "/backup");
+    expect(backup.status).toBe(200);
+    const restored = await api("POST", "/backup", backup.data);
+    expect(restored.status).toBe(200);
+    const services = await api("GET", "/services");
+    const row = (services.data as unknown as Array<Record<string, unknown>>).find(
+      (r) => r.item_name === "Bollo Auto",
+    );
+    expect(row?.valid_from).toBe("2026-05-01");
+    expect(row?.valid_until).toBe("2027-05-31");
+  });
 });

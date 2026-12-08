@@ -93,4 +93,31 @@ describe("MaintenanceAnalyticsTests", () => {
     expect(result.age_km).toBe(16533);
     expect(result.status).toBe("overdue");
   });
+
+  it("uses valid_from and valid_until for exact legal renewal deadlines", () => {
+    const item = { id: 14, name: "Bollo Auto", category: "LEGAL", interval_km: null, interval_months: 12 };
+    const services = [
+      {
+        id: 1,
+        item_id: 14,
+        date: "2026-06-01",
+        valid_from: "2026-05-01",
+        valid_until: "2027-04-30",
+        odometer_km: null,
+        cost_eur: 193.12,
+      },
+    ];
+    const ok = maintenanceStatus(item, services, { odometer_km: 177742 }, "2026-12-08");
+    expect(ok.due_date).toBe("2027-04-30");
+    expect(ok.remaining_days).toBe(143);
+    expect(ok.status).toBe("ok");
+
+    const soon = maintenanceStatus(item, services, { odometer_km: 177742 }, "2027-03-15");
+    expect(soon.status).toBe("soon");
+    expect(soon.remaining_days).toBe(46);
+
+    const overdue = maintenanceStatus(item, services, { odometer_km: 177742 }, "2027-05-01");
+    expect(overdue.status).toBe("overdue");
+    expect(overdue.remaining_days).toBe(-1);
+  });
 });

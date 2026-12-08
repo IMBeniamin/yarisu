@@ -118,15 +118,35 @@ export function serviceAge(
   const intervalMonths = num(item, "interval_months", "months_interval");
   const lastKm = num(service, "odometer_km", "km", "service_odometer_km");
   const lastDate = parseDay(service?.date ?? service?.service_date);
+  const validFrom = parseDay(service?.valid_from);
+  const validUntil = parseDay(service?.valid_until);
 
   const dimensions: Record<string, number> = {};
   if (intervalKm && intervalKm > 0 && lastKm !== null && odometerKm !== null) {
     dimensions.km = Math.max(0, ((odometerKm - lastKm) / intervalKm) * 100);
   }
   let monthsElapsed: number | null = null;
-  if (intervalMonths && intervalMonths > 0 && lastDate) {
-    monthsElapsed = fractionalMonths(lastDate, todayDate);
-    dimensions.months = Math.max(0, (monthsElapsed / intervalMonths) * 100);
+  let remainingDays: number | null = null;
+  let dueDate: string | null = null;
+
+  if (validUntil) {
+    remainingDays = validUntil.epochDays - todayDate.epochDays;
+    dueDate = validUntil.iso;
+    const fallbackStart =
+      lastDate && lastDate.epochDays < validUntil.epochDays
+        ? lastDate
+        : addDays(validUntil, -Math.max(1, Math.round((intervalMonths || 12) * 30.44)));
+    const periodStart = validFrom ?? fallbackStart;
+    const totalDays = Math.max(1, validUntil.epochDays - periodStart.epochDays);
+    const elapsedDays = Math.max(0, todayDate.epochDays - periodStart.epochDays);
+    monthsElapsed = fractionalMonths(periodStart, todayDate);
+    dimensions.months = (elapsedDays / totalDays) * 100;
+  } else {
+    const startDate = validFrom ?? lastDate;
+    if (intervalMonths && intervalMonths > 0 && startDate) {
+      monthsElapsed = fractionalMonths(startDate, todayDate);
+      dimensions.months = Math.max(0, (monthsElapsed / intervalMonths) * 100);
+    }
   }
 
   const values = Object.values(dimensions);
@@ -150,7 +170,9 @@ export function serviceAge(
     status,
     dimensions_pct: dimensionsPct,
     age_km: odometerKm !== null && lastKm !== null ? Math.max(0, odometerKm - lastKm) : null,
-    age_months: lastDate && intervalMonths && intervalMonths > 0 ? monthsElapsed : null,
+    age_months: monthsElapsed,
+    remaining_days: remainingDays,
+    due_date: dueDate,
   };
 }
 
@@ -493,14 +515,15 @@ export function maintenanceStatus(
   }
 
   let dated: RecordMap | null = null;
+  const effectiveDay = (s: RecordMap) => parseDay(s.valid_until) ?? parseDay(s.date) ?? parseDay(s.valid_from);
   for (const s of matching) {
-    const d = parseDay(s.date);
+    const d = effectiveDay(s);
     if (!d) continue;
     if (!dated) {
       dated = s;
       continue;
     }
-    const prevD = parseDay(dated.date)!;
+    const prevD = effectiveDay(dated)!;
     const sId = num(s, "id") ?? 0;
     const prevId = num(dated, "id") ?? 0;
     if (d.epochDays > prevD.epochDays || (d.epochDays === prevD.epochDays && sId > prevId)) {
@@ -530,7 +553,11 @@ export function maintenanceStatus(
   }
 
   const baseline: RecordMap = {};
-  if (dated) baseline.date = dated.date;
+  if (dated) {
+    if (dated.date) baseline.date = dated.date;
+    if (dated.valid_from) baseline.valid_from = dated.valid_from;
+    if (dated.valid_until) baseline.valid_until = dated.valid_until;
+  }
   if (distance) baseline.odometer_km = distance.odometer_km;
   const latest = dated ?? distance;
 
