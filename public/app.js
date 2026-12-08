@@ -292,12 +292,26 @@
     };
   }
 
+  function priorityRank(item) {
+    const p = num(item?.priority);
+    return p === null ? 100 : p;
+  }
+
+  function priorityBadge(item) {
+    const p = priorityRank(item);
+    if (p <= 20) return '<span class="status-pill pill-red" style="font-size:10px;padding:1px 6px">CRITICAL</span>';
+    if (p <= 60) return '<span class="status-pill pill-blue" style="font-size:10px;padding:1px 6px">HIGH</span>';
+    return "";
+  }
+
   function sortedMaintenance(list = maintenance()) {
     const rank = { overdue: 0, soon: 1, unknown: 2, ok: 3 };
     return [...list].sort((a, b) => {
       const sa = statusFor(a);
       const sb = statusFor(b);
       if (rank[sa.status] !== rank[sb.status]) return rank[sa.status] - rank[sb.status];
+      const prioDiff = priorityRank(a) - priorityRank(b);
+      if (prioDiff !== 0) return prioDiff;
       const pa = sa.status === "unknown" ? -1 : sa.pct;
       const pb = sb.status === "unknown" ? -1 : sb.pct;
       if (pb !== pa) return pb - pa;
@@ -694,7 +708,7 @@
         return `<div class="maint-row">
           <div>
             <button type="button" class="maint-name-btn" data-action="item-details" data-id="${escapeHtml(i.id)}">${escapeHtml(i.name)}</button>
-            <div class="maint-category">${escapeHtml(i.category || "MAINTENANCE")}</div>
+            <div class="maint-category" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${escapeHtml(i.category || "MAINTENANCE")} ${priorityBadge(i)}</div>
           </div>
           ${progress(i, s)}
           <div class="due-status ${s.status}">${escapeHtml(dueText(i, s))}</div>
@@ -1100,7 +1114,7 @@
             <button type="button" class="maint-name-btn" data-action="item-details" data-id="${escapeHtml(i.id)}">${escapeHtml(i.name)}</button>
             ${i.notes ? `<div class="item-note-preview">${escapeHtml(i.notes)}</div>` : ""}
           </td>
-          <td><span class="status-pill pill-neutral">${escapeHtml(i.category || "OTHER")}</span></td>
+          <td><div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><span class="status-pill pill-neutral">${escapeHtml(i.category || "OTHER")}</span>${priorityBadge(i)}</div></td>
           <td>${escapeHtml(intervalTxt)}</td>
           <td>${lastCompleted(i)}</td>
           <td style="min-width:150px">${progress(i, s)}<div class="due-status ${s.status}" style="text-align:left;margin-top:3px">${escapeHtml(dueText(i, s))}</div></td>
@@ -2071,6 +2085,7 @@
     const body = `<div class="detail-spec">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
           <span class="status-pill pill-neutral">${escapeHtml(item.category || "OTHER")}</span>
+          ${priorityBadge(item)}
           <span class="status-pill ${pillCls}">${escapeHtml(dueText(statusRow, s))}</span>
           <span class="helper">${escapeHtml(intervalTxt)}</span>
         </div>
@@ -2115,6 +2130,8 @@
 
   function itemModal(record) {
     const x = record || {};
+    const currentPrio = priorityRank(x);
+    const prioVal = currentPrio <= 20 ? "10" : currentPrio <= 60 ? "50" : "100";
     const form = modal(
       record ? "Edit maintenance item" : "Add maintenance item",
       `<div class="form-grid">
@@ -2131,6 +2148,16 @@
             ["OTHER", "Other"],
           ],
           String(x.category || "CONSUMABLE").toUpperCase(),
+        )}
+        ${selectField(
+          "Importance",
+          "priority",
+          [
+            ["10", "Critical"],
+            ["50", "High"],
+            ["100", "Standard"],
+          ],
+          prioVal,
         )}
         ${field("Interval (km)", "interval_km", x.interval_km, "number", 'min="1" step="1" placeholder="Optional"')}
         ${field("Interval (months)", "interval_months", x.interval_months, "number", 'min="1" step="1" placeholder="Optional"')}

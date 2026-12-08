@@ -599,6 +599,8 @@ export function dashboardAnalytics(
   maintenance.sort((a, b) => {
     const rankDiff = (STATUS_RANK[a.status] ?? 4) - (STATUS_RANK[b.status] ?? 4);
     if (rankDiff !== 0) return rankDiff;
+    const prioDiff = (num(a, "priority") ?? 100) - (num(b, "priority") ?? 100);
+    if (prioDiff !== 0) return prioDiff;
     return -(a.progress_pct ?? 0) - -(b.progress_pct ?? 0);
   });
   return {
