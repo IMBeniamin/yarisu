@@ -281,7 +281,15 @@ async function handleItems(
     }
     if (method === "POST") {
       const obj = await readJsonBody(request);
-      const allowed = new Set(["name", "category", "interval_km", "interval_months", "notes", "priority"]);
+      const allowed = new Set([
+        "name",
+        "category",
+        "interval_km",
+        "interval_months",
+        "notes",
+        "priority",
+        "estimated_cost_eur",
+      ]);
       if (!isPlainObject(obj) || Object.keys(obj).some((k) => !allowed.has(k))) {
         throw new Problem(400, "invalid maintenance item fields");
       }
@@ -299,10 +307,11 @@ async function handleItems(
         interval_months: integer(obj.interval_months, "interval_months", true, 1),
         notes: cleanText(obj, "notes"),
         priority: integer(obj.priority === undefined ? 100 : obj.priority, "priority", false, 0),
+        estimated_cost_eur: asNumber(obj.estimated_cost_eur, "estimated_cost_eur", true, 0),
       };
       const res = await db
         .prepare(
-          "INSERT INTO maintenance_items(name,category,interval_km,interval_months,notes,priority) VALUES(?,?,?,?,?,?) RETURNING *",
+          "INSERT INTO maintenance_items(name,category,interval_km,interval_months,notes,priority,estimated_cost_eur) VALUES(?,?,?,?,?,?,?) RETURNING *",
         )
         .bind(
           fields.name,
@@ -311,6 +320,7 @@ async function handleItems(
           fields.interval_months,
           fields.notes,
           fields.priority,
+          fields.estimated_cost_eur,
         )
         .first<Record<string, unknown>>();
       return [present(res), 201];
@@ -329,7 +339,15 @@ async function handleItems(
   }
   if (method === "PATCH") {
     const obj = await readJsonBody(request);
-    const allowed = new Set(["name", "category", "interval_km", "interval_months", "notes", "priority"]);
+    const allowed = new Set([
+      "name",
+      "category",
+      "interval_km",
+      "interval_months",
+      "notes",
+      "priority",
+      "estimated_cost_eur",
+    ]);
     if (!isPlainObject(obj) || Object.keys(obj).some((k) => !allowed.has(k))) {
       throw new Problem(400, "invalid maintenance item fields");
     }
@@ -356,6 +374,9 @@ async function handleItems(
       if (k in data) {
         data[k] = integer(data[k], k, k !== "priority", k === "priority" ? 0 : 1);
       }
+    }
+    if ("estimated_cost_eur" in data) {
+      data.estimated_cost_eur = asNumber(data.estimated_cost_eur, "estimated_cost_eur", true, 0);
     }
     const keys = Object.keys(data);
     if (keys.length > 0) {
@@ -973,12 +994,13 @@ async function handleBackup(
       "created_at",
       "updated_at",
     ];
+    const itemAllowedBackup = new Set([...itemReq, "estimated_cost_eur"]);
     const items = obj.maintenance_items as unknown[];
     for (const it of items) {
       if (!isPlainObject(it) || itemReq.some((k) => !(k in it))) {
         throw new Problem(400, "backup contains an incomplete maintenance item");
       }
-      if (Object.keys(it).some((k) => !itemReq.includes(k))) {
+      if (Object.keys(it).some((k) => !itemAllowedBackup.has(k))) {
         throw new Problem(400, "backup maintenance item has unknown fields");
       }
       const ident = integer(it.id, "maintenance item id", false, 1)!;
@@ -1000,6 +1022,7 @@ async function handleBackup(
       integer(it.interval_km, "interval_km", true, 1);
       integer(it.interval_months, "interval_months", true, 1);
       integer(it.priority, "priority", false, 0);
+      asNumber(it.estimated_cost_eur, "estimated_cost_eur", true, 0);
     }
 
     const serviceIds = new Set<number>();
@@ -1182,7 +1205,7 @@ async function handleBackup(
       stmts.push(
         db
           .prepare(
-            "INSERT INTO maintenance_items(id,name,category,interval_km,interval_months,notes,priority,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO maintenance_items(id,name,category,interval_km,interval_months,notes,priority,estimated_cost_eur,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
           )
           .bind(
             dbValue(it.id),
@@ -1192,6 +1215,7 @@ async function handleBackup(
             dbValue(it.interval_months),
             dbValue(it.notes),
             dbValue(it.priority),
+            dbValue(it.estimated_cost_eur ?? null),
             dbValue(it.created_at),
             dbValue(it.updated_at),
           ),

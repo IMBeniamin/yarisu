@@ -304,6 +304,12 @@
     return "";
   }
 
+  function estCostText(item) {
+    const c = num(item?.estimated_cost_eur);
+    if (c === null) return "";
+    return c === 0 ? "€0" : `~${euro(c)}`;
+  }
+
   function sortedMaintenance(list = maintenance()) {
     const rank = { overdue: 0, soon: 1, unknown: 2, ok: 3 };
     return [...list].sort((a, b) => {
@@ -708,7 +714,7 @@
         return `<div class="maint-row">
           <div>
             <button type="button" class="maint-name-btn" data-action="item-details" data-id="${escapeHtml(i.id)}">${escapeHtml(i.name)}</button>
-            <div class="maint-category" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${escapeHtml(i.category || "MAINTENANCE")} ${priorityBadge(i)}</div>
+            <div class="maint-category" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${escapeHtml(i.category || "MAINTENANCE")} ${priorityBadge(i)}${estCostText(i) ? `<span>· ${escapeHtml(estCostText(i))}</span>` : ""}</div>
           </div>
           ${progress(i, s)}
           <div class="due-status ${s.status}">${escapeHtml(dueText(i, s))}</div>
@@ -1092,7 +1098,7 @@
   function itemsTableBodyMarkup() {
     const list = filteredItems();
     if (!list.length) {
-      return '<tr><td colspan="7"><div class="empty-state">No maintenance items match this filter.</div></td></tr>';
+      return '<tr><td colspan="8"><div class="empty-state">No maintenance items match this filter.</div></td></tr>';
     }
     return list
       .map((i) => {
@@ -1116,6 +1122,7 @@
           </td>
           <td><div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><span class="status-pill pill-neutral">${escapeHtml(i.category || "OTHER")}</span>${priorityBadge(i)}</div></td>
           <td>${escapeHtml(intervalTxt)}</td>
+          <td>${estCostText(i) || '<span class="muted">—</span>'}</td>
           <td>${lastCompleted(i)}</td>
           <td style="min-width:150px">${progress(i, s)}<div class="due-status ${s.status}" style="text-align:left;margin-top:3px">${escapeHtml(dueText(i, s))}</div></td>
           <td><span class="status-pill ${pillCls}">${s.status.toUpperCase()}</span></td>
@@ -1142,7 +1149,22 @@
       ["ok", `${c.ok} ok`, "pill-green"],
       ["unknown", `${c.unknown} unknown`, "pill-neutral"],
     ];
-    return `<div class="card toolbar-card">
+    const allMaint = maintenance();
+    const sumEst = (fn) =>
+      allMaint.filter(fn).reduce((acc, i) => acc + (num(i.estimated_cost_eur) || 0), 0);
+    const overdueEst = sumEst((i) => statusFor(i).status === "overdue");
+    const criticalOverdueEst = sumEst((i) => statusFor(i).status === "overdue" && priorityRank(i) <= 20);
+    const soonEst = sumEst((i) => statusFor(i).status === "soon");
+    const hasAnyEst = allMaint.some((i) => num(i.estimated_cost_eur) !== null);
+    return `${
+      hasAnyEst
+        ? `<div class="summary-strip">
+      <div class="summary-chip"><small>CRITICAL OVERDUE EST.</small><b>~${euro(criticalOverdueEst)}</b></div>
+      <div class="summary-chip"><small>ALL OVERDUE EST.</small><b>~${euro(overdueEst)}</b></div>
+      <div class="summary-chip"><small>DUE SOON EST.</small><b>~${euro(soonEst)}</b></div>
+    </div>`
+        : ""
+    }<div class="card toolbar-card">
       <div class="filter-row">
         ${statusChips.map(([k, lbl, cls]) => `<button type="button" class="status-pill ${cls} ${state.itemStatus === k ? "active" : ""}" data-item-status="${k}">${escapeHtml(lbl)}</button>`).join("")}
       </div>
@@ -1154,7 +1176,7 @@
     <div class="card table-card">
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Maintenance item</th><th>Category</th><th>Interval</th><th>Last completed</th><th>Progress &amp; due</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Maintenance item</th><th>Category</th><th>Interval</th><th>Est. cost</th><th>Last completed</th><th>Progress &amp; due</th><th>Status</th><th></th></tr></thead>
           <tbody id="items-tbody">${itemsTableBodyMarkup()}</tbody>
         </table>
       </div>
@@ -1851,6 +1873,7 @@
     "interval_km",
     "interval_months",
     "priority",
+    "estimated_cost_eur",
     "gpl_tank_litres",
     "petrol_tank_litres",
     "paperless_doc_id",
@@ -2087,6 +2110,7 @@
           <span class="status-pill pill-neutral">${escapeHtml(item.category || "OTHER")}</span>
           ${priorityBadge(item)}
           <span class="status-pill ${pillCls}">${escapeHtml(dueText(statusRow, s))}</span>
+          ${estCostText(item) ? `<span class="helper">Est. ${escapeHtml(estCostText(item))}</span>` : ""}
           <span class="helper">${escapeHtml(intervalTxt)}</span>
         </div>
         ${progress(statusRow, s)}
@@ -2161,6 +2185,7 @@
         )}
         ${field("Interval (km)", "interval_km", x.interval_km, "number", 'min="1" step="1" placeholder="Optional"')}
         ${field("Interval (months)", "interval_months", x.interval_months, "number", 'min="1" step="1" placeholder="Optional"')}
+        ${field("Estimated cost (€)", "estimated_cost_eur", x.estimated_cost_eur, "number", 'min="0" step="0.01" placeholder="Optional"')}
         ${textarea("Specifications & notes", "notes", x.notes || "", "maxlength=4000")}
       </div>`,
     );
