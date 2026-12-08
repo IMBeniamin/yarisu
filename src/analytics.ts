@@ -151,12 +151,32 @@ export function serviceAge(
 
   const values = Object.values(dimensions);
   const progress = values.length ? Math.max(...values) : null;
+  const remainingKm =
+    intervalKm && intervalKm > 0 && lastKm !== null && odometerKm !== null
+      ? intervalKm - Math.max(0, odometerKm - lastKm)
+      : null;
+  const effectiveRemainingDays =
+    remainingDays !== null
+      ? remainingDays
+      : intervalMonths && intervalMonths > 0 && monthsElapsed !== null
+        ? Math.round((intervalMonths - monthsElapsed) * 30.44)
+        : null;
+  const kmSoon =
+    dimensions.km !== undefined &&
+    dimensions.km >= 80 &&
+    remainingKm !== null &&
+    remainingKm <= 3000;
+  const timeSoon =
+    dimensions.months !== undefined &&
+    dimensions.months >= 80 &&
+    effectiveRemainingDays !== null &&
+    effectiveRemainingDays <= 60;
   const status =
     progress === null
       ? "unknown"
       : progress >= 100
         ? "overdue"
-        : progress >= 80
+        : kmSoon || timeSoon
           ? "soon"
           : "ok";
 

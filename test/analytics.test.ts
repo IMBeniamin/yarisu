@@ -119,5 +119,16 @@ describe("MaintenanceAnalyticsTests", () => {
     const overdue = maintenanceStatus(item, services, { odometer_km: 177742 }, "2027-05-01");
     expect(overdue.status).toBe("overdue");
     expect(overdue.remaining_days).toBe(-1);
+
+    const revItem = { id: 11, name: "Revisione Auto", category: "LEGAL", interval_km: null, interval_months: 24 };
+    const revSvcs = [
+      { id: 2, item_id: 11, date: "2025-04-28", valid_from: "2025-04-28", valid_until: "2027-04-30" },
+    ];
+    const farOut = maintenanceStatus(revItem, revSvcs, { odometer_km: 177742 }, "2026-12-08");
+    expect(farOut.remaining_days).toBe(143);
+    expect(farOut.status).toBe("ok");
+    const within60 = maintenanceStatus(revItem, revSvcs, { odometer_km: 177742 }, "2027-03-10");
+    expect(within60.remaining_days).toBe(51);
+    expect(within60.status).toBe("soon");
   });
 });
