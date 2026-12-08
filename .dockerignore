@@ -1,6 +1,0 @@
-*
-!*.py
-!seed.json
-!openapi.json
-!public/
-!public/**

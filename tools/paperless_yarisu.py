@@ -76,28 +76,33 @@ print(json.dumps(list(docs.values('pk', 'title', 'original_filename', 'content')
 """, {"ids": ids, "known": sorted(known), "filename": FILENAME})
 
 
+def _yarisu_token():
+    if token := os.environ.get("YARISU_API_TOKEN"):
+        return token.strip()
+    token_file = Path.home() / ".config" / "yarisu" / "api-token"
+    if token_file.is_file():
+        return token_file.read_text(encoding="utf-8").strip()
+    raise RuntimeError("Set YARISU_API_TOKEN or write it to ~/.config/yarisu/api-token")
+
+
 def yarisu_request(method, path, body=None):
-    if base := os.environ.get("YARISU_TEST_BASE"):
-        request = Request(
-            base + path, method=method,
-            data=json.dumps(body).encode() if body is not None else None,
-            headers={"Authorization": "Bearer " + os.environ["YARISU_API_TOKEN"],
-                     "Content-Type": "application/json"},
-        )
-        with urlopen(request, timeout=30) as reply:
-            return json.load(reply)
-    return remote_python("yarisu-app-yarisu-1", """
-import os, json, sys
-from urllib.request import Request, urlopen
-request = json.load(sys.stdin)
-body = request['body']
-call = Request('http://127.0.0.1:8080' + request['path'], method=request['method'],
-               data=json.dumps(body).encode() if body is not None else None,
-               headers={'Authorization': 'Bearer ' + os.environ['YARISU_API_TOKEN'],
-                        'Content-Type': 'application/json'})
-with urlopen(call, timeout=25) as response:
-    print(response.read().decode())
-""", {"method": method, "path": path, "body": body})
+    base = (
+        os.environ.get("YARISU_TEST_BASE")
+        or os.environ.get("YARISU_BASE_URL")
+        or "https://yarisu.imben.co"
+    ).rstrip("/")
+    request = Request(
+        base + path,
+        method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={
+            "Authorization": "Bearer " + _yarisu_token(),
+            "Content-Type": "application/json",
+            "User-Agent": "yarisu-paperless/1.0",
+        },
+    )
+    with urlopen(request, timeout=30) as reply:
+        return json.load(reply)
 
 
 def extract(text, maintenance_names):

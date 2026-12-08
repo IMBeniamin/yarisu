@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yarisu",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "yarisu.imben.co", "custom_domain": true },
+    { "pattern": "yarus.imben.co", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "yarisu",
+      "database_id": "2836e372-fcd4-4593-a041-2a3dee431a78",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  "vars": {
+    "PAPERLESS_BASE_URL": "https://docs.imben.co",
+    "YARISU_ORIGIN": "https://yarisu.imben.co",
+    "AUTHENTIK_ISSUER": "https://auth.imben.co/application/o/yarisu/",
+    "YARISU_MCP_IDENTITY": "https://auth.imben.co",
+    "YARISU_MAX_BACKUP_BYTES": "52428800"
+  }
+}

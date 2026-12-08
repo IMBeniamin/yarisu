@@ -3,92 +3,207 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#101a27" />
+    <meta name="theme-color" content="#0f1923" />
     <title>Yarisu — Car journal</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="sidebar">
-        <a class="brand" href="#dashboard" aria-label="Yarisu dashboard"
-          ><span class="brand-mark">y</span
-          ><span>yarisu<span class="brand-dot">.</span></span></a
-        >
+        <a class="brand" href="#dashboard" data-view="dashboard" aria-label="Yarisu dashboard">
+          <span class="brand-mark" aria-hidden="true">y</span>
+          <span class="brand-text">yarisu<span class="brand-dot">.</span></span>
+        </a>
+
         <div class="side-label">YOUR GARAGE</div>
-        <div class="vehicle-chip">
-          <span class="car-icon">Y</span
-          ><span><b>Toyota Yaris</b><small>1.5 Hybrid · 2021</small></span
-          ><i class="online-dot"></i>
-        </div>
+        <button
+          type="button"
+          class="vehicle-chip"
+          id="sidebar-vehicle-chip"
+          data-action="odometer-edit"
+          title="Update odometer reading"
+        >
+          <span class="car-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 17h14v-5l-2.2-5.2A2 2 0 0 0 15 5.5H9a2 2 0 0 0-1.8 1.3L5 12v5z" />
+              <circle cx="7.5" cy="17.5" r="1.5" />
+              <circle cx="16.5" cy="17.5" r="1.5" />
+              <path d="M5 12h14" />
+            </svg>
+          </span>
+          <span class="vehicle-chip-meta">
+            <b id="sidebar-vehicle-name">Toyota Yaris Hybrid</b>
+            <small id="sidebar-vehicle-sub">XP210 · Loading…</small>
+          </span>
+          <span class="vehicle-chip-odo" id="sidebar-vehicle-odo">—</span>
+        </button>
+
         <nav class="main-nav" aria-label="Main navigation">
-          <button
-            class="nav-link active"
-            data-view="dashboard"
-            aria-label="Overview"
-          >
-            <span class="nav-icon" aria-hidden="true">◫</span>Overview
+          <button type="button" class="nav-link active" data-view="dashboard" aria-label="Overview">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                <rect x="3" y="16" width="7" height="5" rx="1.5" />
+              </svg>
+            </span>
+            <span class="nav-text">Overview</span>
           </button>
-          <button class="nav-link" data-view="fuel" aria-label="Fuel log">
-            <span class="nav-icon" aria-hidden="true">◉</span>Fuel log
+
+          <button type="button" class="nav-link" data-view="fuel" aria-label="Fuel and costs">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 20V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14" />
+                <path d="M2 20h15" />
+                <path d="M7 8h5" />
+                <path d="M15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0v-6.5L19.5 8" />
+              </svg>
+            </span>
+            <span class="nav-text">Fuel &amp; costs</span>
+            <span class="nav-badge" id="nav-badge-fuel" hidden></span>
           </button>
-          <button
-            class="nav-link"
-            data-view="garage"
-            aria-label="Items & history"
-          >
-            <span class="nav-icon" aria-hidden="true">⚙</span>Items & history
+
+          <button type="button" class="nav-link" data-view="maintenance" aria-label="Maintenance">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+              </svg>
+            </span>
+            <span class="nav-text">Maintenance</span>
+            <span class="nav-badge" id="nav-badge-maintenance" hidden></span>
+          </button>
+
+          <button type="button" class="nav-link" data-view="documents" aria-label="Documents">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="8" y1="13" x2="16" y2="13" />
+                <line x1="8" y1="17" x2="13" y2="17" />
+              </svg>
+            </span>
+            <span class="nav-text">Documents</span>
+            <span class="nav-badge" id="nav-badge-documents" hidden></span>
+          </button>
+
+          <button type="button" class="nav-link" data-view="telemetry" aria-label="Telemetry">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+            </span>
+            <span class="nav-text">Telemetry</span>
+            <span class="nav-badge" id="nav-badge-telemetry" hidden></span>
           </button>
         </nav>
+
         <div class="side-spacer"></div>
 
-        <button
-          class="nav-link settings-link"
-          data-view="garage"
-          data-garage-target="settings"
-          aria-label="Settings and backup"
-        >
-          <span class="nav-icon" aria-hidden="true">☷</span>Settings & backup
+        <button type="button" class="nav-link settings-link" data-view="settings" aria-label="Vehicle and settings">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </span>
+          <span class="nav-text">Vehicle &amp; settings</span>
         </button>
       </aside>
 
       <main class="main-area">
         <header class="topbar">
-          <div class="mobile-brand">
-            <span class="brand-mark">y</span> yarisu<span class="brand-dot"
-              >.</span
-            >
-          </div>
           <div class="breadcrumbs">
-            <span>My garage</span><span class="crumb-sep">/</span
-            ><b id="crumb-current">Overview</b>
+            <span id="crumb-root">My garage</span>
+            <span class="crumb-sep">/</span>
+            <b id="crumb-current">Overview</b>
           </div>
           <div class="top-actions">
-            <span class="today-label" id="today-label"></span
-            ><button
+            <button
+              type="button"
+              class="odo-pill"
+              id="topbar-odo-pill"
+              data-action="odometer-edit"
+              title="Update odometer"
+            >
+              — km
+            </button>
+            <span class="today-label" id="today-label"></span>
+            <button
+              type="button"
               class="icon-button"
               id="refresh-btn"
               title="Refresh data"
               aria-label="Refresh data"
             >
-              ↻
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10" />
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+              </svg>
             </button>
           </div>
         </header>
+
         <section id="app-content" class="content" aria-live="polite">
           <div class="loading">
             <span class="spinner"></span>Loading your garage…
           </div>
         </section>
       </main>
+
+      <nav class="mobile-nav" aria-label="Mobile navigation">
+        <button type="button" class="mobile-nav-link active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+          </svg>
+          <span>Overview</span>
+        </button>
+        <button type="button" class="mobile-nav-link" data-view="fuel">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 20V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14" />
+            <path d="M2 20h15" />
+            <path d="M7 8h5" />
+            <path d="M15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0v-6.5L19.5 8" />
+          </svg>
+          <span>Fuel</span>
+        </button>
+        <button type="button" class="mobile-nav-link" data-view="maintenance">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+          </svg>
+          <span>Maint.</span>
+        </button>
+        <button type="button" class="mobile-nav-link" data-view="documents">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+          </svg>
+          <span>Docs</span>
+        </button>
+        <button type="button" class="mobile-nav-link" data-view="telemetry">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+          </svg>
+          <span>OBD</span>
+        </button>
+        <button type="button" class="mobile-nav-link" data-view="settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>Settings</span>
+        </button>
+      </nav>
     </div>
+
     <div id="modal-root"></div>
     <div id="toast-root" class="toast-root" aria-live="polite"></div>
-    <input
-      id="restore-file"
-      type="file"
-      accept="application/json,.json"
-      hidden
-    />
+    <input id="restore-file" type="file" accept="application/json,.json" hidden />
     <script src="/vendor/chart.umd.min.js" defer></script>
     <script src="/app.js" defer></script>
   </body>
