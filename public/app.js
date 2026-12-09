@@ -42,6 +42,7 @@
     ext: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
     download: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
     upload: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
   };
 
   const chartConfigs = new Map();
@@ -421,7 +422,7 @@
   function snapshot(expanded = false) {
     const t = latestTelemetry();
     if (!t) {
-      return `<div class="card section-card"><div class="section-title"><div><h2>Latest OBD snapshot</h2><p>Live picture from your last upload</p></div><span class="metric-icon blue" aria-hidden="true">${ICONS.activity}</span></div><div class="empty-state" style="padding:18px">No telemetry uploaded yet. Add a snapshot or import an OBD CSV.<div style="margin-top:12px">${btn("Add snapshot", "telemetry-add", "btn btn-sm btn-primary", ICONS.plus)}</div></div></div>`;
+      return `<div class="card section-card"><div class="section-title"><div><h2>Latest OBD snapshot</h2><p>Live picture from your last upload</p></div><span class="metric-icon blue" aria-hidden="true">${ICONS.activity}</span></div><div class="empty-state" style="padding:18px">No telemetry uploaded yet. Log a quick 12V check, add an OBD snapshot, or import a CSV.<div class="actions" style="justify-content:center;margin-top:12px">${btn("Log 12V check", "telemetry-12v", "btn btn-sm btn-primary", ICONS.plus)}${btn("Add OBD snapshot", "telemetry-add", "btn btn-sm", ICONS.plus)}</div></div></div>`;
     }
     const v12 = tel12v(t);
     const cool = telCoolant(t);
@@ -450,7 +451,7 @@
     return `<div class="card section-card">
       <div class="section-title">
         <div><h2>Latest OBD snapshot</h2><p>${escapeHtml(dateTimeFmt(t.timestamp || t.date))} · ${escapeHtml(t.source || "OBD upload")}</p></div>
-        ${expanded ? "" : '<button type="button" class="link-button" data-view="telemetry">Telemetry log ↗</button>'}
+        ${expanded ? "" : `<div class="actions"><button type="button" class="btn btn-sm" data-action="telemetry-12v">${ICONS.plus} 12V check</button><button type="button" class="link-button" data-view="telemetry">Telemetry log ↗</button></div>`}
       </div>
       <div class="snapshot-grid">${cells.map(([l, val]) => `<div class="snapshot-stat"><small>${l}</small><b>${val}</b></div>`).join("")}</div>
       <div class="snapshot-time">
@@ -713,7 +714,7 @@
     const buttons =
       btn("Log fill-up", "fuel-add", "btn btn-primary", ICONS.plus) +
       btn("Log service", "service-select", "btn", ICONS.plus) +
-      btn("Update odometer", "odometer-edit", "btn", ICONS.gauge);
+      btn("Update odometer", "odometer-edit", "btn hide-mobile", ICONS.gauge);
 
     const critOverdue = sorted.filter((i) => statusFor(i).status === "overdue" && priorityRank(i) <= 20).length;
     const otherDue = c.overdue - critOverdue + c.soon;
@@ -892,22 +893,22 @@
       ? `<div>${fmt(interval.l_per_100km, 1)} L/100 km</div><div class="cell-sub">${fmt(interval.km_per_litre, 1)} km/L · ${fmt(interval.distance_km)} km</div>`
       : "—";
     return `<tr>
-      <td>${dateFmt(x.date)}</td>
-      <td>
+      <td class="cell-date">${dateFmt(x.date)}</td>
+      <td class="cell-fuel">
         <span class="fuel-type"><i class="fuel-dot ${isPetrol ? "petrol" : ""}"></i>${escapeHtml(type.toUpperCase())}</span>
         ${duplicate ? ' <span class="needs-review" title="Duplicate receipt excluded from analytics totals">Duplicate</span>' : x.needs_review ? ' <span class="needs-review">Review</span>' : ""}
       </td>
-      <td>${fmt(x.odometer_km)} km</td>
-      <td>${fmt(x.litres, 2)} L${x.full_tank ? ' <span class="status-pill pill-neutral">FULL</span>' : ' <span class="cell-sub" style="display:inline">partial</span>'}</td>
-      <td>${euro(x.total_eur)}</td>
-      <td>${euro(x.unit_price_eur, 3)}/L</td>
-      <td>${efficiency}</td>
-      <td>
+      <td class="cell-odo" data-label="Odometer">${fmt(x.odometer_km)} km</td>
+      <td class="cell-qty" data-label="Quantity">${fmt(x.litres, 2)} L${x.full_tank ? ' <span class="status-pill pill-neutral">FULL</span>' : ' <span class="cell-sub" style="display:inline">partial</span>'}</td>
+      <td class="cell-total">${euro(x.total_eur)}</td>
+      <td class="cell-unit" data-label="Price">${euro(x.unit_price_eur, 3)}/L</td>
+      <td class="cell-eff" data-label="Efficiency">${efficiency}</td>
+      <td class="cell-actions">
         <div class="table-actions">
-          ${x.needs_review ? `<button type="button" class="table-action approve" data-action="approve-fuel" data-id="${escapeHtml(x.id)}" title="Confirm entry">${ICONS.check}</button>` : ""}
+          ${x.needs_review ? `<button type="button" class="table-action approve" data-action="approve-fuel" data-id="${escapeHtml(x.id)}" title="Confirm entry" aria-label="Confirm entry">${ICONS.check}</button>` : ""}
           ${x.paperless_doc_id ? paperlessLink(x.paperless_doc_id, "icon") : ""}
-          <button type="button" class="table-action" data-action="edit-fuel" data-id="${escapeHtml(x.id)}" title="Edit">${ICONS.edit}</button>
-          <button type="button" class="table-action danger" data-action="delete-fuel" data-id="${escapeHtml(x.id)}" title="Delete">${ICONS.trash}</button>
+          <button type="button" class="table-action" data-action="edit-fuel" data-id="${escapeHtml(x.id)}" title="Edit" aria-label="Edit fill-up">${ICONS.edit}</button>
+          <button type="button" class="table-action danger" data-action="delete-fuel" data-id="${escapeHtml(x.id)}" title="Delete" aria-label="Delete fill-up">${ICONS.trash}</button>
         </div>
       </td>
     </tr>`;
@@ -924,7 +925,7 @@
     const duplicates = new Set(d.duplicate_fuel_ids || []);
     return list.length
       ? list.map((row) => fuelRow(row, intervals.get(row.id), duplicates.has(row.id))).join("")
-      : '<tr><td colspan="8"><div class="empty-state">No fill-ups match this filter.</div></td></tr>';
+      : '<tr class="empty-row"><td colspan="8"><div class="empty-state">No fill-ups match this filter.</div></td></tr>';
   }
 
   function trendChart(id, title, rows = [], valueKey, dateKey, unit, gapDays, colorToken) {
@@ -1085,7 +1086,7 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table responsive-table fuel-table">
             <thead><tr><th>Date</th><th>Fuel</th><th>Odometer</th><th>Quantity</th><th>Total</th><th>Unit price</th><th title="Measured between consecutive full tanks of the same fuel">Consumption</th><th></th></tr></thead>
             <tbody id="fuel-tbody">${fuelTableBodyMarkup()}</tbody>
           </table>
@@ -1120,7 +1121,7 @@
   function itemsTableBodyMarkup() {
     const list = filteredItems();
     if (!list.length) {
-      return '<tr><td colspan="8"><div class="empty-state">No maintenance items match this filter.</div></td></tr>';
+      return '<tr class="empty-row"><td colspan="8"><div class="empty-state">No maintenance items match this filter.</div></td></tr>';
     }
     return list
       .map((i) => {
@@ -1131,22 +1132,22 @@
             .filter(Boolean)
             .join(" · ") || "—";
         return `<tr>
-          <td>
+          <td class="cell-name">
             <button type="button" class="maint-name-btn" data-action="item-details" data-id="${escapeHtml(i.id)}">${escapeHtml(i.name)}</button>
             ${i.notes ? `<div class="item-note-preview">${escapeHtml(i.notes)}</div>` : ""}
           </td>
-          <td><div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><span class="status-pill pill-neutral">${escapeHtml(i.category || "OTHER")}</span>${priorityBadge(i)}</div></td>
-          <td>${escapeHtml(intervalTxt)}</td>
-          <td>${estCostText(i) || '<span class="muted">—</span>'}</td>
-          <td>${lastCompleted(i)}</td>
-          <td style="min-width:150px">${progress(i, s)}<div class="due-status ${tone.text}" style="text-align:left;margin-top:3px">${escapeHtml(dueText(i, s))}</div></td>
-          <td><span class="status-pill ${tone.pill}">${tone.label}</span></td>
-          <td>
+          <td class="cell-cat"><div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><span class="status-pill pill-neutral">${escapeHtml(i.category || "OTHER")}</span>${priorityBadge(i)}</div></td>
+          <td class="cell-interval" data-label="Interval">${escapeHtml(intervalTxt)}</td>
+          <td class="cell-est" data-label="Est. cost">${estCostText(i) || '<span class="muted">—</span>'}</td>
+          <td class="cell-last" data-label="Last done">${lastCompleted(i)}</td>
+          <td class="cell-progress" style="min-width:150px">${progress(i, s)}<div class="due-status ${tone.text}" style="text-align:left;margin-top:3px">${escapeHtml(dueText(i, s))}</div></td>
+          <td class="cell-status"><span class="status-pill ${tone.pill}">${tone.label}</span></td>
+          <td class="cell-actions">
             <div class="table-actions">
-              <button type="button" class="table-action" data-action="item-details" data-id="${escapeHtml(i.id)}" title="Details &amp; history">${ICONS.info}</button>
-              <button type="button" class="table-action" data-action="service" data-id="${escapeHtml(i.id)}" title="Log service">${ICONS.plus}</button>
-              <button type="button" class="table-action" data-action="edit-item" data-id="${escapeHtml(i.id)}" title="Edit item">${ICONS.edit}</button>
-              <button type="button" class="table-action danger" data-action="delete-item" data-id="${escapeHtml(i.id)}" title="Delete item">${ICONS.trash}</button>
+              <button type="button" class="table-action" data-action="item-details" data-id="${escapeHtml(i.id)}" title="Details &amp; history" aria-label="Details and history">${ICONS.info}</button>
+              <button type="button" class="table-action" data-action="service" data-id="${escapeHtml(i.id)}" title="Log service" aria-label="Log service">${ICONS.plus}</button>
+              <button type="button" class="table-action" data-action="edit-item" data-id="${escapeHtml(i.id)}" title="Edit item" aria-label="Edit item">${ICONS.edit}</button>
+              <button type="button" class="table-action danger" data-action="delete-item" data-id="${escapeHtml(i.id)}" title="Delete item" aria-label="Delete item">${ICONS.trash}</button>
             </div>
           </td>
         </tr>`;
@@ -1190,7 +1191,7 @@
     </div>
     <div class="card table-card">
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table responsive-table items-table">
           <thead><tr><th>Maintenance item</th><th>Category</th><th>Interval</th><th>Est. cost</th><th>Last completed</th><th>Progress &amp; due</th><th>Status</th><th></th></tr></thead>
           <tbody id="items-tbody">${itemsTableBodyMarkup()}</tbody>
         </table>
@@ -1220,7 +1221,7 @@
   function historyTableBodyMarkup() {
     const list = filteredHistory();
     if (!list.length) {
-      return '<tr><td colspan="7"><div class="empty-state">No service records match this filter.</div></td></tr>';
+      return '<tr class="empty-row"><td colspan="7"><div class="empty-state">No service records match this filter.</div></td></tr>';
     }
     return list
       .map((x) => {
@@ -1231,17 +1232,17 @@
             : '<span class="muted">Manual</span>';
         const validity = validityText(x);
         return `<tr>
-          <td>${x.date ? dateFmt(x.date) : '<span class="muted">Date unknown</span>'}${x.needs_review ? ' <span class="needs-review">Review</span>' : ""}${validity ? `<div class="cell-sub">${escapeHtml(validity)}</div>` : ""}</td>
-          <td>${escapeHtml(x.item_name || itemName(x.item_id))}</td>
-          <td>${isPresent(x.odometer_km) ? `${fmt(x.odometer_km)} km` : "—"}</td>
-          <td>${euro(x.total_eur ?? x.cost_eur)}</td>
-          <td style="max-width:300px">${escapeHtml(x.notes || "—")}</td>
-          <td>${sourceHtml}</td>
-          <td>
+          <td class="cell-date">${x.date ? dateFmt(x.date) : '<span class="muted">Date unknown</span>'}${x.needs_review ? ' <span class="needs-review">Review</span>' : ""}${validity ? `<div class="cell-sub">${escapeHtml(validity)}</div>` : ""}</td>
+          <td class="cell-service">${escapeHtml(x.item_name || itemName(x.item_id))}</td>
+          <td class="cell-odo">${isPresent(x.odometer_km) ? `${fmt(x.odometer_km)} km` : "—"}</td>
+          <td class="cell-cost">${euro(x.total_eur ?? x.cost_eur)}</td>
+          <td class="cell-notes" style="max-width:300px">${escapeHtml(x.notes || "—")}</td>
+          <td class="cell-source">${sourceHtml}</td>
+          <td class="cell-actions">
             <div class="table-actions">
-              ${x.needs_review ? `<button type="button" class="table-action approve" data-action="approve-service" data-id="${escapeHtml(x.id)}" title="Confirm entry">${ICONS.check}</button>` : ""}
-              <button type="button" class="table-action" data-action="edit-service" data-id="${escapeHtml(x.id)}" title="Edit">${ICONS.edit}</button>
-              <button type="button" class="table-action danger" data-action="delete-service" data-id="${escapeHtml(x.id)}" title="Delete">${ICONS.trash}</button>
+              ${x.needs_review ? `<button type="button" class="table-action approve" data-action="approve-service" data-id="${escapeHtml(x.id)}" title="Confirm entry" aria-label="Confirm entry">${ICONS.check}</button>` : ""}
+              <button type="button" class="table-action" data-action="edit-service" data-id="${escapeHtml(x.id)}" title="Edit" aria-label="Edit service">${ICONS.edit}</button>
+              <button type="button" class="table-action danger" data-action="delete-service" data-id="${escapeHtml(x.id)}" title="Delete" aria-label="Delete service">${ICONS.trash}</button>
             </div>
           </td>
         </tr>`;
@@ -1282,7 +1283,7 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table responsive-table history-table">
             <thead><tr><th>Date</th><th>Service</th><th>Odometer</th><th>Cost</th><th>Notes</th><th>Source</th><th></th></tr></thead>
             <tbody id="history-tbody">${historyTableBodyMarkup()}</tbody>
           </table>
@@ -1419,6 +1420,7 @@
           ${topDeadline ? `<span class="status-pill ${topDeadline === "Due soon" ? "pill-amber" : "pill-red"}">${escapeHtml(topDeadline)}</span>` : ""}
           ${doc.needs_review ? '<span class="needs-review">Needs review</span>' : ""}
           ${doc.total != null ? `<span class="doc-amount">${escapeHtml(money(doc.total))}</span>` : ""}
+          <span class="doc-chevron" aria-hidden="true">${ICONS.chevron}</span>
         </div>
       </summary>
       <div class="doc-body">
@@ -1603,20 +1605,20 @@
             ? "—"
             : `${soc === null ? "—" : `${fmt(soc, 0)}%`}${hvt !== null ? ` · ${fmt(hvt, 1)}°C` : ""}`;
         return `<tr>
-          <td>${dateTimeFmt(x.timestamp || x.date)}</td>
-          <td>${isPresent(x.odometer_km) ? `${fmt(x.odometer_km)} km` : "—"}</td>
-          <td>${v12 === null ? "—" : `${fmt(v12, 2)} V ${batteryHealthBadge(v12)}`}</td>
-          <td>${cool === null ? "—" : `${fmt(cool, 1)} °C`}</td>
-          <td>${trimText} ${ltftHealthBadge(ltft)}</td>
-          <td>${hvText}</td>
-          <td>${codes.length ? codes.map((c) => `<span class="badge-danger">${escapeHtml(c)}</span>`).join(" ") : "—"}</td>
-          <td>${escapeHtml(x.source || "OBD")}</td>
-          <td><div class="table-actions"><button type="button" class="table-action danger" data-action="delete-telemetry" data-id="${escapeHtml(x.id)}" title="Delete snapshot">${ICONS.trash}</button></div></td>
+          <td class="cell-time">${dateTimeFmt(x.timestamp || x.date)}</td>
+          <td class="cell-odo" data-label="Odometer">${isPresent(x.odometer_km) ? `${fmt(x.odometer_km)} km` : "—"}</td>
+          <td class="cell-v12" data-label="12V">${v12 === null ? "—" : `${fmt(v12, 2)} V ${batteryHealthBadge(v12)}`}</td>
+          <td class="cell-coolant" data-label="Coolant">${cool === null ? "—" : `${fmt(cool, 1)} °C`}</td>
+          <td class="cell-trim" data-label="LTFT / STFT">${trimText} ${ltftHealthBadge(ltft)}</td>
+          <td class="cell-hv" data-label="HV Battery">${hvText}</td>
+          <td class="cell-dtcs" data-label="DTCs">${codes.length ? codes.map((c) => `<span class="badge-danger">${escapeHtml(c)}</span>`).join(" ") : "—"}</td>
+          <td class="cell-source" data-label="Source">${escapeHtml(x.source || "OBD")}</td>
+          <td class="cell-actions"><div class="table-actions"><button type="button" class="table-action danger" data-action="delete-telemetry" data-id="${escapeHtml(x.id)}" title="Delete snapshot" aria-label="Delete snapshot">${ICONS.trash}</button></div></td>
         </tr>`;
       })
       .join("");
 
-    return `${header("DIAGNOSTICS & OBD2", "Telemetry", "Monitor 12V battery voltage, fuel trims, coolant, hybrid battery, and trouble codes.", btn("Add snapshot", "telemetry-add", "btn btn-primary", ICONS.plus))}
+    return `${header("DIAGNOSTICS & OBD2", "Telemetry", "Monitor 12V battery voltage, fuel trims, coolant, hybrid battery, and trouble codes.", btn("Log 12V check", "telemetry-12v", "btn btn-primary", ICONS.plus) + btn("Add OBD snapshot", "telemetry-add", "btn", ICONS.plus))}
       <div class="grid split-grid" style="margin-bottom:16px">
         ${snapshot(true)}
         <div class="card section-card">
@@ -1641,9 +1643,9 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table responsive-table telemetry-table">
             <thead><tr><th>Time</th><th>Odometer</th><th>12V</th><th>Coolant</th><th>LTFT / STFT</th><th>HV Battery</th><th>DTCs</th><th>Source</th><th></th></tr></thead>
-            <tbody>${rowsHtml || '<tr><td colspan="9"><div class="empty-state">No snapshots yet. Import a CSV or add a reading manually.</div></td></tr>'}</tbody>
+            <tbody>${rowsHtml || '<tr class="empty-row"><td colspan="9"><div class="empty-state">No snapshots yet. Import a CSV or add a reading manually.</div></td></tr>'}</tbody>
           </table>
         </div>
       </div>`;
@@ -1767,13 +1769,25 @@
     setBadge("#nav-badge-documents", docReview, docReview ? "warn" : "");
     setBadge("#nav-badge-telemetry", telAlert, telAlert ? "alert" : "");
 
+    setBadge("#mobile-badge-fuel", fuelReview, fuelReview ? "warn" : "");
+    setBadge("#mobile-badge-maintenance", c.overdue + c.soon + svcReview, c.overdue ? "alert" : c.soon || svcReview ? "warn" : "");
+    setBadge("#mobile-badge-documents", docReview, docReview ? "warn" : "");
+    setBadge("#mobile-badge-telemetry", telAlert, telAlert ? "alert" : "");
+
     $$("[data-view]").forEach((el) => {
-      if (el.classList.contains("nav-link") || el.classList.contains("mobile-nav-link")) {
-        el.classList.toggle("active", el.dataset.view === state.view);
+      if (
+        el.classList.contains("nav-link") ||
+        el.classList.contains("mobile-nav-link") ||
+        el.id === "mobile-settings-btn"
+      ) {
+        const active = el.dataset.view === state.view;
+        el.classList.toggle("active", active);
+        if (active) el.setAttribute("aria-current", "page");
+        else el.removeAttribute("aria-current");
       }
     });
 
-    $("#crumb-current").textContent =
+    const viewLabel =
       {
         dashboard: "Overview",
         fuel: "Fuel & costs",
@@ -1782,6 +1796,12 @@
         telemetry: "Telemetry",
         settings: "Vehicle & settings",
       }[state.view] || "Overview";
+
+    $("#crumb-current").textContent = viewLabel;
+    if ($("#mobile-view-title")) {
+      $("#mobile-view-title").textContent =
+        state.view === "settings" ? "Settings" : state.view === "maintenance" ? "Maintenance" : viewLabel;
+    }
 
     $("#today-label").textContent = new Date().toLocaleDateString(undefined, {
       weekday: "short",
@@ -1798,15 +1818,16 @@
   function setBadge(selector, count, tone) {
     const el = $(selector);
     if (!el) return;
+    const base = el.classList.contains("mobile-nav-badge") ? "mobile-nav-badge" : "nav-badge";
     if (!count) {
       el.hidden = true;
       el.textContent = "";
-      el.className = "nav-badge";
+      el.className = base;
       return;
     }
     el.hidden = false;
-    el.textContent = String(count);
-    el.className = `nav-badge${tone ? " " + tone : ""}`;
+    el.textContent = count > 99 ? "99+" : String(count);
+    el.className = `${base}${tone ? " " + tone : ""}`;
   }
 
   function render() {
@@ -1844,7 +1865,8 @@
       footerHtml !== null
         ? `<div class="form-footer">${footerHtml}</div>`
         : `<div class="form-footer"><button type="button" class="btn modal-cancel">Cancel</button><button class="btn btn-primary" type="submit">${escapeHtml(submitLabel)}</button></div>`;
-    root.innerHTML = `<div class="modal-backdrop"><div class="modal${wide ? " modal-wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title">${escapeHtml(title)}</h2><button type="button" class="modal-close" aria-label="Close">×</button></div><form id="modal-form"><div class="modal-body">${body}</div>${footer}</form></div></div>`;
+    root.innerHTML = `<div class="modal-backdrop"><div class="modal${wide ? " modal-wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="sheet-handle" aria-hidden="true"></div><div class="modal-head"><h2 id="modal-title">${escapeHtml(title)}</h2><button type="button" class="modal-close" aria-label="Close">×</button></div><form id="modal-form"><div class="modal-body">${body}</div>${footer}</form></div></div>`;
+    document.body.classList.add("modal-open");
     root.querySelector(".modal-close").onclick = closeModal;
     root.querySelector(".modal-cancel")?.addEventListener("click", closeModal);
     root.querySelector(".modal-backdrop").addEventListener("click", (e) => {
@@ -1862,22 +1884,33 @@
       document.removeEventListener("keydown", modalEscHandler);
       modalEscHandler = null;
     }
+    document.body.classList.remove("modal-open");
     $("#modal-root").innerHTML = "";
   }
 
   let fieldUid = 0;
-  const field = (label, name, value = "", type = "text", extra = "") => {
+  const field = (label, name, value = "", type = "text", extra = "", wrapAttrs = "", wrapCls = "") => {
     const id = `f-${++fieldUid}`;
-    return `<div class="field"><label for="${id}">${escapeHtml(label)}</label><input id="${id}" name="${escapeHtml(name)}" type="${type}" value="${escapeHtml(value ?? "")}" ${extra}></div>`;
+    return `<div class="field${wrapCls ? ` ${wrapCls}` : ""}" ${wrapAttrs}><label for="${id}">${escapeHtml(label)}</label><input id="${id}" name="${escapeHtml(name)}" type="${type}" value="${escapeHtml(value ?? "")}" ${extra}></div>`;
   };
-  const textarea = (label, name, value = "", extra = "") => {
+  const textarea = (label, name, value = "", extra = "", wrapAttrs = "") => {
     const id = `f-${++fieldUid}`;
-    return `<div class="field wide"><label for="${id}">${escapeHtml(label)}</label><textarea id="${id}" name="${escapeHtml(name)}" ${extra}>${escapeHtml(value ?? "")}</textarea></div>`;
+    return `<div class="field wide" ${wrapAttrs}><label for="${id}">${escapeHtml(label)}</label><textarea id="${id}" name="${escapeHtml(name)}" ${extra}>${escapeHtml(value ?? "")}</textarea></div>`;
   };
-  const selectField = (label, name, options, value, extra = "") => {
+  const selectField = (label, name, options, value, extra = "", wrapAttrs = "", wrapCls = "") => {
     const id = `f-${++fieldUid}`;
-    return `<div class="field"><label for="${id}">${escapeHtml(label)}</label><select id="${id}" name="${escapeHtml(name)}" ${extra}>${options.map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(v) === String(value) ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}</select></div>`;
+    return `<div class="field${wrapCls ? ` ${wrapCls}` : ""}" ${wrapAttrs}><label for="${id}">${escapeHtml(label)}</label><select id="${id}" name="${escapeHtml(name)}" ${extra}>${options.map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(v) === String(value) ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}</select></div>`;
   };
+  const moreOptions = (title, bodyHtml, open = false, attrs = "") =>
+    `<details class="form-more" ${open ? "open" : ""} ${attrs}><summary><span class="form-more-title"><span class="form-more-chevron" aria-hidden="true">${ICONS.chevron}</span><span>${escapeHtml(title)}</span></span><span class="form-more-count" hidden></span></summary><div class="form-more-body">${bodyHtml}</div></details>`;
+
+  function setMoreCount(detailsEl, count) {
+    if (!detailsEl) return;
+    const badge = detailsEl.querySelector(".form-more-count");
+    if (!badge) return;
+    badge.hidden = !count;
+    badge.textContent = count ? `${count} filled` : "";
+  }
 
   const NUMERIC_FIELDS = new Set([
     "odometer_km",
@@ -1946,6 +1979,7 @@
     const x = record || {};
     const v = vehicle();
     const isPetrol = String(x.fuel_type || x.fuel || "GPL").toUpperCase().includes("PETROL");
+    const hasMore = Boolean(x.paperless_doc_id || x.external_id || x.needs_review);
     const form = modal(
       record ? "Edit fill-up" : "Add fill-up",
       `<div class="form-grid">
@@ -1962,14 +1996,34 @@
           <label class="checkbox-line"><input type="checkbox" name="full_tank" ${x.full_tank !== false ? "checked" : ""}> This was a full tank</label>
           <span class="field-hint">Efficiency (L/100 km) is computed between consecutive full tanks of the same fuel.</span>
         </div>
-        ${field("Paperless document ID", "paperless_doc_id", x.paperless_doc_id, "text", 'inputmode="numeric" pattern="[1-9][0-9]{0,18}" placeholder="Optional integer ID"')}
-        ${field("External ID (optional)", "external_id", x.external_id, "text", "maxlength=200")}
         ${textarea("Notes", "notes", x.notes || "", "maxlength=4000")}
-        <div class="field wide">
-          <label class="checkbox-line"><input type="checkbox" name="needs_review" ${x.needs_review ? "checked" : ""}> Needs review</label>
-        </div>
-      </div>`,
+      </div>
+      ${moreOptions(
+        "Import & Paperless details",
+        `<div class="form-grid" data-fuel-more>
+          ${field("Paperless document ID", "paperless_doc_id", x.paperless_doc_id, "text", 'inputmode="numeric" pattern="[1-9][0-9]{0,18}" placeholder="Optional integer ID"')}
+          ${field("External ID (optional)", "external_id", x.external_id, "text", "maxlength=200")}
+          <div class="field wide">
+            <label class="checkbox-line"><input type="checkbox" name="needs_review" ${x.needs_review ? "checked" : ""}> Needs review</label>
+          </div>
+        </div>`,
+        hasMore,
+        "data-fuel-more-wrap",
+      )}`,
     );
+
+    const fuelMoreWrap = $("[data-fuel-more-wrap]", form);
+    const fuelMoreBox = $("[data-fuel-more]", form);
+    const updateFuelMoreBadge = () => {
+      let filled = 0;
+      if (form.elements.paperless_doc_id.value.trim() !== "") filled += 1;
+      if (form.elements.external_id.value.trim() !== "") filled += 1;
+      if (form.elements.needs_review.checked) filled += 1;
+      setMoreCount(fuelMoreWrap, filled);
+    };
+    updateFuelMoreBadge();
+    fuelMoreBox.addEventListener("input", updateFuelMoreBadge);
+    fuelMoreBox.addEventListener("change", updateFuelMoreBadge);
 
     const updateTankHint = () => {
       const sel = form.elements.fuel_type.value;
@@ -2014,76 +2068,183 @@
     };
   }
 
+  const SERVICE_NOTES_PLACEHOLDERS = {
+    INSPECTION: "e.g. Levels OK, no leaks or warnings",
+    LEGAL: "Policy number, office, receipt details…",
+    FLUID: "e.g. 3.5 L 0W-16, workshop or DIY",
+    GPL: "e.g. Gas & liquid filters, installer",
+    CONSUMABLE: "e.g. Brand, part number, workshop",
+    OTHER: "Details, workshop, or parts used",
+  };
+
   function serviceModal(itemId, record) {
     const x = record || {};
     const sel = itemId || x.item_id || items()[0]?.id || "";
-    const initialItem = itemRecord(sel);
-    const initialUsesKm = num(initialItem?.interval_km) !== null;
-    const initialOdo = record ? x.odometer_km : initialUsesKm ? vehicle().odometer_km : "";
-    const hasInitialValidity = Boolean(x.valid_from || x.valid_until);
     const opts = items().map((i) => [String(i.id), i.name]);
     const form = modal(
       record ? "Edit service" : "Log service",
-      `<div class="form-grid">
-        ${selectField("Maintenance item", "item_id", opts, String(sel), "required")}
-        ${field("Date", "date", x.date || (record ? "" : todayISO()), "date")}
-        ${field("Odometer (km)", "odometer_km", initialOdo, "number", 'min="0" step="1" placeholder="Optional"')}
-        ${field("Total cost (€)", "cost_eur", x.cost_eur, "number", 'min="0" step="0.01" placeholder="Optional"')}
-        ${field("Valid from", "valid_from", x.valid_from || "", "date")}
-        ${field("Valid until (due date)", "valid_until", x.valid_until || "", "date")}
-        <div class="field wide" data-validity-hint>
+      `<div class="form-grid" data-service-top>
+        ${selectField("Maintenance item", "item_id", opts, String(sel), "required", "", "wide")}
+        <div class="form-context-note" data-service-context></div>
+      </div>
+      <div class="form-grid" data-service-primary></div>
+      ${moreOptions("More options", '<div class="form-grid" data-service-more></div>', false, "data-service-more-wrap")}
+      <div hidden data-service-pool>
+        ${field("Date", "date", x.date || (record ? "" : todayISO()), "date", "", 'data-svc-field="date"')}
+        ${field("Odometer (km)", "odometer_km", record ? x.odometer_km : "", "number", 'min="0" step="1" placeholder="Optional"', 'data-svc-field="odometer_km"')}
+        ${field("Total cost (€)", "cost_eur", x.cost_eur, "number", 'min="0" step="0.01" placeholder="Optional"', 'data-svc-field="cost_eur"')}
+        ${field("Valid from", "valid_from", x.valid_from || "", "date", "", 'data-svc-field="valid_from"')}
+        ${field("Valid until (due date)", "valid_until", x.valid_until || "", "date", "", 'data-svc-field="valid_until"')}
+        <div class="field wide" data-svc-field="validity_hint">
           <span class="field-hint">When <b>Valid until</b> is set, Yarisu uses it as the exact due date instead of adding interval months.</span>
         </div>
-        <div class="field wide" data-validity-toggle-wrap>
-          <label class="checkbox-line"><input type="checkbox" data-validity-toggle ${hasInitialValidity ? "checked" : ""}> Add validity / expiry period</label>
-        </div>
-        ${field("Paperless document ID", "paperless_doc_id", x.paperless_doc_id, "text", 'inputmode="numeric" pattern="[1-9][0-9]{0,18}" placeholder="Optional integer ID"')}
-        ${field("External ID (optional)", "external_id", x.external_id, "text", "maxlength=200")}
-        ${textarea("Notes", "notes", x.notes || "", "maxlength=4000")}
-        <div class="field wide">
+        ${textarea("Notes", "notes", x.notes || "", "maxlength=4000", 'data-svc-field="notes"')}
+        ${field("Paperless document ID", "paperless_doc_id", x.paperless_doc_id, "text", 'inputmode="numeric" pattern="[1-9][0-9]{0,18}" placeholder="Optional integer ID"', 'data-svc-field="paperless_doc_id"')}
+        ${field("External ID (optional)", "external_id", x.external_id, "text", "maxlength=200", 'data-svc-field="external_id"')}
+        <div class="field wide" data-svc-field="needs_review">
           <label class="checkbox-line"><input type="checkbox" name="needs_review" ${x.needs_review ? "checked" : ""}> Needs review</label>
         </div>
       </div>`,
+      record ? "Save changes" : "Log service",
     );
 
     const itemSelect = form.elements.item_id;
-    const dateInput = form.elements.date;
-    const dateLabel = dateInput.closest(".field").querySelector("label");
-    const odoWrap = form.elements.odometer_km.closest(".field");
-    const validFromWrap = form.elements.valid_from.closest(".field");
-    const validUntilWrap = form.elements.valid_until.closest(".field");
-    const validityHint = form.querySelector("[data-validity-hint]");
-    const validityToggleWrap = form.querySelector("[data-validity-toggle-wrap]");
-    const validityToggle = form.querySelector("[data-validity-toggle]");
+    const contextEl = $("[data-service-context]", form);
+    const primaryBox = $("[data-service-primary]", form);
+    const moreWrap = $("[data-service-more-wrap]", form);
+    const moreBox = $("[data-service-more]", form);
+    const pool = $("[data-service-pool]", form);
+    const submitBtn = form.querySelector('.form-footer button[type="submit"]');
+    const dateLabel = form.elements.date.closest(".field").querySelector("label");
+    const notesLabel = form.elements.notes.closest(".field").querySelector("label");
+    const fieldMap = new Map($$("[data-svc-field]", form).map((el) => [el.dataset.svcField, el]));
 
     let odoTouched = Boolean(record);
     form.elements.odometer_km.addEventListener("input", () => {
       odoTouched = true;
+      updateMoreBadge();
     });
 
-    function syncItemMode() {
-      const selected = itemRecord(itemSelect.value);
-      const isLegal = String(selected?.category || "").toUpperCase() === "LEGAL";
-      const usesKm = num(selected?.interval_km) !== null;
-      const showValidity = isLegal || validityToggle.checked || Boolean(form.elements.valid_from.value || form.elements.valid_until.value);
-
-      dateLabel.textContent = isLegal ? "Payment / done date" : "Date";
-      const hideOdo = isLegal && !form.elements.odometer_km.value;
-      odoWrap.hidden = hideOdo;
-      if (!odoTouched) {
-        form.elements.odometer_km.value = usesKm && vehicle().odometer_km != null ? String(vehicle().odometer_km) : "";
-        odoWrap.hidden = isLegal;
+    function updateMoreBadge() {
+      let filled = 0;
+      for (const el of moreBox.children) {
+        const key = el.dataset.svcField;
+        if (key === "validity_hint") continue;
+        if (key === "needs_review") {
+          if (form.elements.needs_review.checked) filled += 1;
+        } else if (form.elements[key] && form.elements[key].value.trim() !== "") {
+          filled += 1;
+        }
       }
-
-      validFromWrap.hidden = !showValidity;
-      validUntilWrap.hidden = !showValidity;
-      validityHint.hidden = !showValidity;
-      validityToggleWrap.hidden = isLegal;
+      setMoreCount(moreWrap, filled);
+      return filled;
     }
 
-    itemSelect.addEventListener("change", syncItemMode);
-    validityToggle.addEventListener("change", syncItemMode);
-    syncItemMode();
+    function syncItemMode(initial = false) {
+      const selected = itemRecord(itemSelect.value);
+      const cat = String(selected?.category || "OTHER").toUpperCase();
+      const usesKm = num(selected?.interval_km) !== null;
+      const hasMonths = num(selected?.interval_months) !== null;
+
+      if (!odoTouched) {
+        form.elements.odometer_km.value =
+          usesKm && vehicle().odometer_km != null ? String(vehicle().odometer_km) : "";
+      }
+
+      const intervalParts = [
+        usesKm ? `${fmt(selected.interval_km)} km` : "",
+        hasMonths ? `${fmt(selected.interval_months)} ${selected.interval_months === 1 ? "month" : "months"}` : "",
+      ].filter(Boolean);
+      const intervalSummary = intervalParts.length
+        ? `Every ${intervalParts.join(" or ")}`
+        : "No fixed interval";
+      const show12vTip = !record && cat === "CONSUMABLE" && /12\s*v/i.test(selected?.name || "");
+      contextEl.innerHTML = `<span><strong>${escapeHtml(cat)}</strong> · ${escapeHtml(intervalSummary)}${
+        show12vTip ? " · Records a battery replacement (resets the interval). Just checking voltage?" : ""
+      }</span>${
+        show12vTip
+          ? '<button type="button" class="link-button" data-action="telemetry-12v">Log a 12V check →</button>'
+          : ""
+      }`;
+
+      for (const el of fieldMap.values()) pool.append(el);
+
+      let primaryKeys;
+      let moreKeys;
+      if (cat === "INSPECTION") {
+        dateLabel.textContent = "Check date";
+        notesLabel.textContent = "Findings & notes";
+        primaryKeys = ["date", ...(usesKm ? ["odometer_km"] : []), "notes"];
+        moreKeys = [
+          ...(!usesKm ? ["odometer_km"] : []),
+          "cost_eur",
+          "valid_from",
+          "valid_until",
+          "validity_hint",
+          "paperless_doc_id",
+          "external_id",
+          "needs_review",
+        ];
+        if (!record && submitBtn) submitBtn.textContent = "Log check";
+      } else if (cat === "LEGAL") {
+        dateLabel.textContent = "Payment / done date";
+        notesLabel.textContent = "Notes";
+        primaryKeys = [
+          "date",
+          ...(usesKm ? ["odometer_km"] : []),
+          "cost_eur",
+          "valid_from",
+          "valid_until",
+          "validity_hint",
+          "notes",
+        ];
+        moreKeys = [
+          ...(!usesKm ? ["odometer_km"] : []),
+          "paperless_doc_id",
+          "external_id",
+          "needs_review",
+        ];
+        if (!record && submitBtn) submitBtn.textContent = "Log renewal";
+      } else {
+        dateLabel.textContent = "Service date";
+        notesLabel.textContent = "Notes";
+        primaryKeys = ["date", ...(usesKm ? ["odometer_km"] : []), "cost_eur", "notes"];
+        moreKeys = [
+          ...(!usesKm ? ["odometer_km"] : []),
+          "valid_from",
+          "valid_until",
+          "validity_hint",
+          "paperless_doc_id",
+          "external_id",
+          "needs_review",
+        ];
+        if (!record && submitBtn) submitBtn.textContent = "Log service";
+      }
+
+      form.elements.notes.placeholder =
+        SERVICE_NOTES_PLACEHOLDERS[cat] || SERVICE_NOTES_PLACEHOLDERS.OTHER;
+      const est = num(selected?.estimated_cost_eur);
+      form.elements.cost_eur.placeholder = est !== null ? `Est. ~${fmt(est, 2)}` : "Optional";
+
+      for (const k of primaryKeys) {
+        const el = fieldMap.get(k);
+        if (el) primaryBox.append(el);
+      }
+      for (const k of moreKeys) {
+        const el = fieldMap.get(k);
+        if (el) moreBox.append(el);
+      }
+
+      const filled = updateMoreBadge();
+      if (initial && record && filled > 0) {
+        moreWrap.open = true;
+      }
+    }
+
+    moreBox.addEventListener("input", updateMoreBadge);
+    moreBox.addEventListener("change", updateMoreBadge);
+    itemSelect.addEventListener("change", () => syncItemMode(false));
+    syncItemMode(true);
 
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -2209,38 +2370,313 @@
     };
   }
 
+  const DOCUMENT_PROFILES = {
+    "": {
+      fields: ["date", "notes"],
+      groups: [],
+      titlePlaceholder: "e.g. 2026 Hybrid health check",
+    },
+    diagnostic: {
+      fields: ["date", "odometer_km", "issuer", "notes"],
+      groups: ["details"],
+      labels: { date: "Check / test date", issuer: "Workshop / tester", notes: "Findings & notes" },
+      legends: { details: "Test readings & results" },
+      titlePlaceholder: "e.g. 12V battery or Hybrid Health Check",
+    },
+    alignment: {
+      fields: ["date", "odometer_km", "issuer", "notes"],
+      groups: ["details"],
+      labels: { date: "Check / test date", issuer: "Workshop / tester", notes: "Findings & notes" },
+      legends: { details: "Test readings & results" },
+      titlePlaceholder: "e.g. 4-wheel alignment report",
+    },
+    inspection: {
+      fields: ["date", "valid_until", "odometer_km", "issuer", "reference", "notes"],
+      groups: ["details", "deadlines"],
+      labels: {
+        date: "Inspection / approval date",
+        valid_until: "Valid until / next due",
+        issuer: "Inspection centre / installer",
+        reference: "Certificate / approval number",
+      },
+      titlePlaceholder: "e.g. Revisione periodica 2025",
+    },
+    lpg: {
+      fields: ["date", "valid_until", "odometer_km", "issuer", "reference", "notes"],
+      groups: ["details", "deadlines"],
+      labels: {
+        date: "Inspection / approval date",
+        valid_until: "Valid until / next due",
+        issuer: "Inspection centre / installer",
+        reference: "Certificate / approval number",
+      },
+      titlePlaceholder: "e.g. Landi Renzo LPG tank approval",
+    },
+    registration: {
+      fields: ["date", "reference", "issuer", "notes"],
+      groups: ["details"],
+      labels: {
+        date: "Issue / registration date",
+        reference: "Document / approval number",
+        issuer: "Issuing authority",
+      },
+      titlePlaceholder: "e.g. Carta di circolazione",
+    },
+    type_approval: {
+      fields: ["date", "reference", "issuer", "notes"],
+      groups: ["details"],
+      labels: {
+        date: "Issue / registration date",
+        reference: "Document / approval number",
+        issuer: "Issuing authority",
+      },
+      titlePlaceholder: "e.g. Certificate of Conformity",
+    },
+    ownership: {
+      fields: ["date", "issuer", "reference", "odometer_km", "total", "notes"],
+      groups: ["details"],
+      labels: {
+        date: "Purchase / transfer date",
+        issuer: "Seller / dealer",
+        reference: "Contract / deed number",
+        total: "Price",
+      },
+      titlePlaceholder: "e.g. Vehicle purchase contract",
+    },
+    insurance_policy: {
+      fields: ["issuer", "reference", "date", "valid_from", "valid_until", "total", "paid_amount", "notes"],
+      groups: ["deadlines", "details"],
+      labels: {
+        issuer: "Insurer / provider",
+        reference: "Policy / certificate number",
+        date: "Issue date",
+        total: "Premium / total",
+      },
+      titlePlaceholder: "e.g. Allianz Direct RCA 2026–2027",
+    },
+    warranty: {
+      fields: ["issuer", "reference", "date", "valid_from", "valid_until", "total", "paid_amount", "notes"],
+      groups: ["deadlines", "details"],
+      labels: {
+        issuer: "Insurer / provider",
+        reference: "Policy / certificate number",
+        date: "Issue date",
+        total: "Premium / total",
+      },
+      titlePlaceholder: "e.g. Toyota Relax Plus warranty",
+    },
+    tax: {
+      fields: ["date", "valid_from", "valid_until", "total", "paid_amount", "issuer", "reference", "notes"],
+      groups: ["deadlines"],
+      labels: {
+        date: "Payment date",
+        valid_from: "Covers from",
+        valid_until: "Covers until",
+        issuer: "Region / insurer",
+        reference: "Receipt / payment reference",
+      },
+      titlePlaceholder: "e.g. Bollo Auto 2026",
+    },
+    insurance_receipt: {
+      fields: ["date", "valid_from", "valid_until", "total", "paid_amount", "issuer", "reference", "notes"],
+      groups: ["deadlines"],
+      labels: {
+        date: "Payment date",
+        valid_from: "Covers from",
+        valid_until: "Covers until",
+        issuer: "Region / insurer",
+        reference: "Receipt / payment reference",
+      },
+      titlePlaceholder: "e.g. RCA payment receipt",
+    },
+    insurance_quote: {
+      fields: ["issuer", "reference", "date", "valid_until", "total", "notes"],
+      groups: ["details"],
+      labels: {
+        issuer: "Insurer",
+        reference: "Quote number",
+        date: "Quote date",
+        valid_until: "Quote valid until",
+        total: "Quoted total",
+      },
+      titlePlaceholder: "e.g. RCA renewal quote",
+    },
+    insurance_risk: {
+      fields: ["issuer", "reference", "date", "notes"],
+      groups: ["details"],
+      labels: { issuer: "Insurer / provider", reference: "Document reference" },
+      titlePlaceholder: "e.g. Attestato di rischio",
+    },
+    warranty_terms: {
+      fields: ["issuer", "reference", "date", "notes"],
+      groups: ["details"],
+      labels: { issuer: "Insurer / provider", reference: "Document reference" },
+      titlePlaceholder: "e.g. Toyota Battery Care terms",
+    },
+    service_invoice: {
+      fields: ["date", "issuer", "reference", "odometer_km", "total", "notes"],
+      groups: ["line_items"],
+      labels: {
+        date: "Invoice / order date",
+        issuer: "Workshop",
+        reference: "Invoice / order number",
+      },
+      legends: { line_items: "Parts & labour line items" },
+      titlePlaceholder: "e.g. 161,209 km oil & filter service",
+    },
+    work_order: {
+      fields: ["date", "issuer", "reference", "odometer_km", "total", "notes"],
+      groups: ["line_items"],
+      labels: {
+        date: "Invoice / order date",
+        issuer: "Workshop",
+        reference: "Invoice / order number",
+      },
+      legends: { line_items: "Parts & labour line items" },
+      titlePlaceholder: "e.g. Workshop estimate #104",
+    },
+    parts_purchase: {
+      fields: ["date", "issuer", "reference", "total", "notes"],
+      groups: ["line_items"],
+      labels: {
+        date: "Purchase date",
+        issuer: "Supplier / shop",
+        reference: "Order / invoice number",
+      },
+      legends: { line_items: "Purchased items" },
+      titlePlaceholder: "e.g. 0W-16 oil & filters order",
+    },
+    fuel_receipt: {
+      fields: ["date", "odometer_km", "issuer", "total", "notes"],
+      groups: [],
+      labels: { date: "Receipt date", issuer: "Station" },
+      titlePlaceholder: "e.g. GPL fill-up receipt",
+    },
+    manual: {
+      fields: ["issuer", "date", "notes"],
+      groups: ["details"],
+      labels: { issuer: "Publisher / manufacturer", date: "Date / edition" },
+      titlePlaceholder: "e.g. Yaris XP210 owner's manual",
+    },
+    other: {
+      fields: ["date", "issuer", "reference", "notes"],
+      groups: ["details"],
+      titlePlaceholder: "Document title",
+    },
+  };
+
+  const DOC_DEFAULT_LABELS = {
+    issuer: "Issuer / workshop",
+    reference: "Document number / reference",
+    date: "Document date",
+    valid_from: "Valid from",
+    valid_until: "Valid until",
+    total: "Total",
+    notes: "Notes",
+  };
+
+  const DOC_ALL_FIELDS = [
+    "vehicle_scope",
+    "paperless_doc_id",
+    "issuer",
+    "reference",
+    "date",
+    "valid_from",
+    "valid_until",
+    "odometer_km",
+    "currency",
+    "subtotal",
+    "tax",
+    "total",
+    "paid_amount",
+    "notes",
+    "needs_review",
+  ];
+
   function documentModal(doc = {}) {
+    const groupsHtml = Object.entries(documentGroups)
+      .map(
+        ([key, group]) =>
+          `<fieldset class="document-group" data-doc-group-wrap="${key}"><legend>${escapeHtml(group.title)}</legend><div data-document-group="${key}"></div><button type="button" class="btn btn-sm" data-add-document-row="${key}">＋ ${escapeHtml(group.add)}</button></fieldset>`,
+      )
+      .join("");
+
     const form = modal(
       doc.id ? "Edit vehicle document" : "Add vehicle document",
-      `<div class="form-grid" data-document-main>
-        ${field("Title", "title", doc.title, "text", "required maxlength=200")}
-        ${selectField("Document type", "kind", [["", "Choose a type"], ...documentKinds()], doc.kind || "", "required")}
-        ${selectField("Vehicle", "vehicle_scope", documentScopes, doc.vehicle_scope || "tracked")}
-        ${field("Paperless document ID", "paperless_doc_id", doc.paperless_doc_id, "text", 'inputmode="numeric" pattern="[1-9][0-9]{0,18}" placeholder="Optional integer ID"')}
-        ${field("Issuer / workshop", "issuer", doc.issuer, "text", "maxlength=200")}
-        ${field("Document number / reference", "reference", doc.reference, "text", "maxlength=200")}
-        ${field("Document date", "date", doc.date, "date")}
-        ${field("Valid from", "valid_from", doc.valid_from, "date")}
-        ${field("Valid until", "valid_until", doc.valid_until, "date")}
-        ${field("Odometer (km)", "odometer_km", doc.odometer_km, "number", "min=0 step=1")}
-        ${field("Currency code (e.g. EUR)", "currency", doc.currency, "text", 'maxlength=3 pattern="[A-Za-z]{3}" placeholder="EUR"')}
-        ${field("Subtotal", "subtotal", doc.subtotal, "number", "step=any")}
-        ${field("Tax", "tax", doc.tax, "number", "step=any")}
-        ${field("Total", "total", doc.total, "number", "step=any")}
-        ${field("Amount paid", "paid_amount", doc.paid_amount, "number", "step=any")}
-        ${textarea("Notes", "notes", doc.notes, "maxlength=4000")}
-        <div class="field wide"><label class="checkbox-line"><input type="checkbox" name="needs_review" ${doc.needs_review ? "checked" : ""}> Needs review</label></div>
+      `<div class="form-grid" data-document-top>
+        ${selectField("Document type", "kind", [["", "Choose a type"], ...documentKinds()], doc.kind || "", "required", "", "wide")}
+        ${field("Title", "title", doc.title, "text", "required maxlength=200", "", "wide")}
+        <div class="form-context-note" data-document-context>Pick a document type to show the relevant fields.</div>
       </div>
-      ${Object.entries(documentGroups)
-        .map(
-          ([key, group]) =>
-            `<fieldset class="document-group"><legend>${group.title}</legend><div data-document-group="${key}"></div><button type="button" class="btn btn-sm" data-add-document-row="${key}">＋ ${group.add}</button></fieldset>`,
-        )
-        .join("")}`,
+      <div class="form-grid" data-document-primary></div>
+      <div data-document-primary-groups></div>
+      ${moreOptions(
+        "More fields & sections",
+        '<div class="form-grid" data-document-more></div><div data-document-more-groups></div>',
+        false,
+        "data-document-more-wrap",
+      )}
+      <div hidden data-document-pool>
+        ${selectField("Vehicle", "vehicle_scope", documentScopes, doc.vehicle_scope || "tracked", "", 'data-doc-field="vehicle_scope"')}
+        ${field("Paperless document ID", "paperless_doc_id", doc.paperless_doc_id, "text", 'inputmode="numeric" pattern="[1-9][0-9]{0,18}" placeholder="Optional integer ID"', 'data-doc-field="paperless_doc_id"')}
+        ${field("Issuer / workshop", "issuer", doc.issuer, "text", "maxlength=200", 'data-doc-field="issuer"')}
+        ${field("Document number / reference", "reference", doc.reference, "text", "maxlength=200", 'data-doc-field="reference"')}
+        ${field("Document date", "date", doc.date, "date", "", 'data-doc-field="date"')}
+        ${field("Valid from", "valid_from", doc.valid_from, "date", "", 'data-doc-field="valid_from"')}
+        ${field("Valid until", "valid_until", doc.valid_until, "date", "", 'data-doc-field="valid_until"')}
+        ${field("Odometer (km)", "odometer_km", doc.odometer_km, "number", "min=0 step=1", 'data-doc-field="odometer_km"')}
+        ${field("Currency code (e.g. EUR)", "currency", doc.currency, "text", 'maxlength=3 pattern="[A-Za-z]{3}" placeholder="EUR"', 'data-doc-field="currency"')}
+        ${field("Subtotal", "subtotal", doc.subtotal, "number", "step=any", 'data-doc-field="subtotal"')}
+        ${field("Tax", "tax", doc.tax, "number", "step=any", 'data-doc-field="tax"')}
+        ${field("Total", "total", doc.total, "number", "step=any", 'data-doc-field="total"')}
+        ${field("Amount paid", "paid_amount", doc.paid_amount, "number", "step=any", 'data-doc-field="paid_amount"')}
+        ${textarea("Notes", "notes", doc.notes, "maxlength=4000", 'data-doc-field="notes"')}
+        <div class="field wide" data-doc-field="needs_review"><label class="checkbox-line"><input type="checkbox" name="needs_review" ${doc.needs_review ? "checked" : ""}> Needs review</label></div>
+        ${groupsHtml}
+      </div>`,
       { wide: true },
     );
 
-    const main = $("[data-document-main]", form);
+    const topBox = $("[data-document-top]", form);
+    const contextNote = $("[data-document-context]", form);
+    const primaryBox = $("[data-document-primary]", form);
+    const primaryGroups = $("[data-document-primary-groups]", form);
+    const moreWrap = $("[data-document-more-wrap]", form);
+    const moreBox = $("[data-document-more]", form);
+    const moreGroups = $("[data-document-more-groups]", form);
+    const pool = $("[data-document-pool]", form);
+    const kindSelect = form.elements.kind;
+    const titleInput = form.elements.title;
+
+    const fieldMap = new Map($$("[data-doc-field]", form).map((el) => [el.dataset.docField, el]));
+    const groupMap = new Map(
+      $$("[data-doc-group-wrap]", form).map((el) => [el.dataset.docGroupWrap, el]),
+    );
+
+    function updateMoreBadge() {
+      let filled = 0;
+      for (const el of moreBox.children) {
+        const key = el.dataset.docField;
+        const ctrl = el.querySelector("input, select, textarea");
+        if (!ctrl) continue;
+        if (key === "vehicle_scope") {
+          if (ctrl.value !== "tracked") filled += 1;
+        } else if (key === "needs_review") {
+          if (ctrl.checked) filled += 1;
+        } else if (key === "currency") {
+          const val = ctrl.value.trim().toUpperCase();
+          if (val && val !== "EUR") filled += 1;
+        } else if (ctrl.value.trim() !== "") {
+          filled += 1;
+        }
+      }
+      for (const wrap of moreGroups.children) {
+        filled += wrap.querySelectorAll(".document-form-row").length;
+      }
+      setMoreCount(moreWrap, filled);
+      return filled;
+    }
+
     const append = (key, values = {}, focus = false) => {
       const { fields } = documentGroups[key];
       const row = document.createElement("div");
@@ -2254,8 +2690,12 @@
           return field(label, name, values[name], type, rules || "");
         })
         .join("")}</div><button type="button" class="btn btn-sm btn-danger">Remove entry</button>`;
-      $("button", row).onclick = () => row.remove();
+      $("button", row).onclick = () => {
+        row.remove();
+        updateMoreBadge();
+      };
       $(`[data-document-group="${key}"]`, form).append(row);
+      updateMoreBadge();
       if (focus) $("input, textarea", row)?.focus();
     };
 
@@ -2263,6 +2703,59 @@
       for (const row of doc[key] || []) append(key, row);
       $(`[data-add-document-row="${key}"]`, form).onclick = () => append(key, {}, true);
     }
+
+    function syncDocumentKind(initial = false) {
+      const kind = kindSelect.value;
+      const profile = DOCUMENT_PROFILES[kind] || DOCUMENT_PROFILES.other;
+      contextNote.hidden = Boolean(kind);
+      titleInput.placeholder = profile.titlePlaceholder || "Document title";
+
+      for (const [key, defaultLabel] of Object.entries(DOC_DEFAULT_LABELS)) {
+        const el = fieldMap.get(key);
+        const lbl = el?.querySelector("label");
+        if (lbl) lbl.textContent = profile.labels?.[key] || defaultLabel;
+      }
+      for (const [key, group] of Object.entries(documentGroups)) {
+        const wrap = groupMap.get(key);
+        const legend = wrap?.querySelector("legend");
+        if (legend) legend.textContent = profile.legends?.[key] || group.title;
+      }
+
+      for (const el of fieldMap.values()) pool.append(el);
+      for (const el of groupMap.values()) pool.append(el);
+
+      const primarySet = new Set(profile.fields);
+      for (const key of profile.fields) {
+        const el = fieldMap.get(key);
+        if (el) primaryBox.append(el);
+      }
+      for (const key of DOC_ALL_FIELDS) {
+        if (primarySet.has(key)) continue;
+        const el = fieldMap.get(key);
+        if (el) moreBox.append(el);
+      }
+
+      const primaryGroupSet = new Set(profile.groups);
+      for (const key of profile.groups) {
+        const wrap = groupMap.get(key);
+        if (wrap) primaryGroups.append(wrap);
+      }
+      for (const key of Object.keys(documentGroups)) {
+        if (primaryGroupSet.has(key)) continue;
+        const wrap = groupMap.get(key);
+        if (wrap) moreGroups.append(wrap);
+      }
+
+      const filled = updateMoreBadge();
+      if (initial && doc.id && (filled > 0 || (doc.currency && String(doc.currency).toUpperCase() !== "EUR"))) {
+        moreWrap.open = true;
+      }
+    }
+
+    kindSelect.addEventListener("change", () => syncDocumentKind(false));
+    moreBox.addEventListener("input", updateMoreBadge);
+    moreBox.addEventListener("change", updateMoreBadge);
+    syncDocumentKind(true);
 
     const collect = (root) =>
       Object.fromEntries(
@@ -2280,7 +2773,11 @@
 
     form.onsubmit = (event) => {
       event.preventDefault();
-      const payload = collect(main);
+      const payload = {
+        ...collect(topBox),
+        ...collect(primaryBox),
+        ...collect(moreBox),
+      };
       for (const key of Object.keys(documentGroups)) {
         payload[key] = $$(`[data-document-group="${key}"] .document-form-row`, form).map(collect);
       }
@@ -2292,38 +2789,37 @@
       }
       saveForm(doc.id ? `/ui/documents/${doc.id}` : "/ui/documents", doc.id ? "PATCH" : "POST", payload);
     };
-    $("[name=title]", main).focus();
+    (doc.id ? titleInput : kindSelect).focus();
   }
 
-  function telemetryModal() {
-    const form = modal(
-      "Add telemetry snapshot",
-      `<div class="form-grid">
-        ${field("Recorded at (local time)", "timestamp", localDatetimeInput(), "datetime-local", "required")}
-        ${field("Odometer (km)", "odometer_km", vehicle().odometer_km, "number", 'min="0" step="1"')}
-        ${field("12V battery (V)", "aux_battery_v", "", "number", 'step="0.01" placeholder="e.g. 12.6"')}
-        ${field("Coolant temp (°C)", "coolant_temp_c", "", "number", 'step="0.1" placeholder="e.g. 88"')}
-        ${field("LTFT (%)", "ltft_pct", "", "number", 'step="0.1" placeholder="e.g. -1.5"')}
-        ${field("STFT (%)", "stft_pct", "", "number", 'step="0.1" placeholder="e.g. 0.5"')}
-        ${field("HV battery SoC (%)", "hv_soc_pct", "", "number", 'min="0" max="100" step="1" placeholder="0–100"')}
-        ${field("HV battery temp (°C)", "hv_temp_c", "", "number", 'step="0.1" placeholder="e.g. 26"')}
-        ${field("HV battery SoH (%)", "hv_soh_pct", "", "number", 'min="0" max="100" step="0.1" placeholder="0–100"')}
-        ${field("Trip distance (km)", "trip_distance_km", "", "number", 'min="0" step="0.1"')}
-        ${textarea("Active DTCs (comma separated)", "active_dtcs", "", 'placeholder="e.g. P0420, U0100"')}
-        ${textarea("Pending DTCs (comma separated)", "pending_dtcs", "", 'placeholder="Optional"')}
-      </div>`,
-    );
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      const raw = Object.fromEntries(new FormData(form).entries());
-      const payload = { source: "manual" };
-      if (raw.timestamp) {
-        const parsed = new Date(raw.timestamp);
-        payload.timestamp = Number.isNaN(+parsed) ? raw.timestamp : parsed.toISOString();
-      }
-      for (const k of [
-        "odometer_km",
-        "trip_distance_km",
+  const TELEMETRY_MODES = {
+    "12v": {
+      label: "12V battery",
+      title: "Log 12V check",
+      source: "12V check",
+      submit: "Save 12V check",
+      moreTitle: "Time & odometer",
+      primary: ["aux_battery_v"],
+      more: ["timestamp", "odometer_km"],
+      focus: "aux_battery_v",
+    },
+    dtc: {
+      label: "Trouble codes",
+      title: "Log trouble codes",
+      source: "DTC check",
+      submit: "Save DTC check",
+      moreTitle: "Time & trip",
+      primary: ["active_dtcs", "pending_dtcs", "odometer_km"],
+      more: ["timestamp", "trip_distance_km"],
+      focus: "active_dtcs",
+    },
+    hybrid: {
+      label: "Hybrid & trims",
+      title: "Log hybrid & trims",
+      source: "OBD check",
+      submit: "Save OBD check",
+      moreTitle: "Time, odometer & DTCs",
+      primary: [
         "aux_battery_v",
         "coolant_temp_c",
         "ltft_pct",
@@ -2331,15 +2827,281 @@
         "hv_soc_pct",
         "hv_temp_c",
         "hv_soh_pct",
-      ]) {
-        payload[k] = raw[k] !== "" && raw[k] !== undefined ? Number(raw[k]) : null;
+      ],
+      more: ["timestamp", "odometer_km", "trip_distance_km", "active_dtcs", "pending_dtcs"],
+      focus: "aux_battery_v",
+    },
+    full: {
+      label: "Full snapshot",
+      title: "Add telemetry snapshot",
+      source: "manual",
+      submit: "Save snapshot",
+      moreTitle: "",
+      sections: [
+        ["Basics", ["timestamp", "odometer_km", "trip_distance_km"]],
+        ["Engine & trims", ["coolant_temp_c", "ltft_pct", "stft_pct"]],
+        ["Batteries", ["aux_battery_v", "hv_soc_pct", "hv_temp_c", "hv_soh_pct"]],
+        ["Trouble codes", ["active_dtcs", "pending_dtcs"]],
+      ],
+      primary: [
+        "timestamp",
+        "odometer_km",
+        "trip_distance_km",
+        "coolant_temp_c",
+        "ltft_pct",
+        "stft_pct",
+        "aux_battery_v",
+        "hv_soc_pct",
+        "hv_temp_c",
+        "hv_soh_pct",
+        "active_dtcs",
+        "pending_dtcs",
+      ],
+      more: [],
+      focus: "aux_battery_v",
+    },
+  };
+
+  const TELEMETRY_NUM_KEYS = [
+    "odometer_km",
+    "trip_distance_km",
+    "aux_battery_v",
+    "coolant_temp_c",
+    "ltft_pct",
+    "stft_pct",
+    "hv_soc_pct",
+    "hv_temp_c",
+    "hv_soh_pct",
+  ];
+
+  function telemetryModal(initialMode = "12v") {
+    let mode = TELEMETRY_MODES[initialMode] ? initialMode : "12v";
+    const initialTs = localDatetimeInput();
+    const odoDefault = vehicle().odometer_km;
+    const odoPlaceholder = odoDefault != null ? `e.g. ${fmt(odoDefault)} (optional)` : "Optional";
+
+    const auxId = `f-${++fieldUid}`;
+    const auxFieldHtml = `<div class="field wide" data-tel-field="aux_battery_v">
+      <label for="${auxId}">12V battery (V)</label>
+      <input id="${auxId}" name="aux_battery_v" type="number" min="0" max="24" step="0.01" inputmode="decimal" placeholder="e.g. 12.4">
+      <div class="voltage-feedback" data-voltage-feedback>Enter resting 12V voltage (e.g. 12.4 V) — updates Overview &amp; 12V chart.</div>
+    </div>`;
+
+    const tabsHtml = `<div class="form-mode-tabs" role="tablist" aria-label="Telemetry check type">
+      ${Object.entries(TELEMETRY_MODES)
+        .map(
+          ([key, cfg]) =>
+            `<button type="button" role="tab" aria-selected="${key === mode}" class="form-mode-tab ${key === mode ? "active" : ""}" data-tel-mode="${key}">${escapeHtml(cfg.label)}</button>`,
+        )
+        .join("")}
+    </div>`;
+
+    const allFieldsHtml = `<div hidden data-tel-pool>
+      ${auxFieldHtml}
+      ${field("Recorded at (local time)", "timestamp", initialTs, "datetime-local", "", 'data-tel-field="timestamp"')}
+      ${field("Odometer (km)", "odometer_km", "", "number", `min="0" step="1" placeholder="${escapeHtml(odoPlaceholder)}"`, 'data-tel-field="odometer_km"')}
+      ${field("Trip distance (km)", "trip_distance_km", "", "number", 'min="0" step="0.1" placeholder="Optional"', 'data-tel-field="trip_distance_km"')}
+      ${field("Coolant temp (°C)", "coolant_temp_c", "", "number", 'step="0.1" placeholder="e.g. 88"', 'data-tel-field="coolant_temp_c"')}
+      ${field("LTFT (%)", "ltft_pct", "", "number", 'step="0.1" placeholder="e.g. -1.5"', 'data-tel-field="ltft_pct"')}
+      ${field("STFT (%)", "stft_pct", "", "number", 'step="0.1" placeholder="e.g. 0.5"', 'data-tel-field="stft_pct"')}
+      ${field("HV battery SoC (%)", "hv_soc_pct", "", "number", 'min="0" max="100" step="1" placeholder="0–100"', 'data-tel-field="hv_soc_pct"')}
+      ${field("HV battery temp (°C)", "hv_temp_c", "", "number", 'step="0.1" placeholder="e.g. 26"', 'data-tel-field="hv_temp_c"')}
+      ${field("HV battery SoH (%)", "hv_soh_pct", "", "number", 'min="0" max="100" step="0.1" placeholder="0–100"', 'data-tel-field="hv_soh_pct"')}
+      ${textarea("Active DTCs (comma separated)", "active_dtcs", "", 'placeholder="e.g. P0420, U0100 — leave blank if none"', 'data-tel-field="active_dtcs"')}
+      ${textarea("Pending DTCs (comma separated)", "pending_dtcs", "", 'placeholder="Optional"', 'data-tel-field="pending_dtcs"')}
+    </div>`;
+
+    const form = modal(
+      "Log telemetry",
+      `${tabsHtml}
+      <div class="form-grid" data-tel-primary></div>
+      ${moreOptions("More options", '<div class="form-grid" data-tel-more></div>', false, "data-tel-more-wrap")}
+      ${allFieldsHtml}`,
+      TELEMETRY_MODES[mode].submit,
+    );
+
+    const primaryBox = $("[data-tel-primary]", form);
+    const moreWrap = $("[data-tel-more-wrap]", form);
+    const moreBox = $("[data-tel-more]", form);
+    const moreTitleEl = moreWrap.querySelector(".form-more-title > span:last-child");
+    const submitBtn = form.querySelector('.form-footer button[type="submit"]');
+    const modalTitle = $("#modal-title");
+    const voltageFeedback = $("[data-voltage-feedback]", form);
+
+    const fieldMap = new Map(
+      $$("[data-tel-field]", form).map((el) => [el.dataset.telField, el]),
+    );
+
+    let odoTouched = false;
+    let tsTouched = false;
+    form.elements.odometer_km.addEventListener("input", () => {
+      odoTouched = true;
+      updateMoreBadge();
+    });
+    form.elements.timestamp.addEventListener("input", () => {
+      tsTouched = form.elements.timestamp.value !== initialTs;
+      updateMoreBadge();
+    });
+
+    function updateVoltageFeedback() {
+      const raw = form.elements.aux_battery_v.value;
+      if (raw === "") {
+        voltageFeedback.className = "voltage-feedback";
+        voltageFeedback.textContent = "Enter resting 12V voltage (e.g. 12.4 V) — updates Overview & 12V chart.";
+        return;
+      }
+      const v = Number(raw);
+      if (!Number.isFinite(v) || v <= 0 || v > 24) {
+        voltageFeedback.className = "voltage-feedback danger";
+        voltageFeedback.textContent = "Enter a valid voltage between 0 and 24 V.";
+      } else if (v < 12.1) {
+        voltageFeedback.className = "voltage-feedback danger";
+        voltageFeedback.textContent = "Low (< 12.1 V) — recharge or inspect 12V battery";
+      } else if (v < 12.4) {
+        voltageFeedback.className = "voltage-feedback warn";
+        voltageFeedback.textContent = "Watch (12.1–12.39 V) — resting AGM is getting low";
+      } else if (v < 12.9) {
+        voltageFeedback.className = "voltage-feedback good";
+        voltageFeedback.textContent = "Healthy resting 12V (12.4–12.89 V)";
+      } else {
+        voltageFeedback.className = "voltage-feedback info";
+        voltageFeedback.textContent = "Charging / READY mode (≥ 12.9 V)";
+      }
+    }
+
+    function updateMoreBadge() {
+      const cfg = TELEMETRY_MODES[mode];
+      let filled = 0;
+      for (const name of cfg.more) {
+        if (name === "timestamp") {
+          if (tsTouched && form.elements.timestamp.value) filled += 1;
+        } else if (form.elements[name] && form.elements[name].value.trim() !== "") {
+          filled += 1;
+        }
+      }
+      setMoreCount(moreWrap, filled);
+    }
+
+    function syncTelemetryMode(shouldFocus = false) {
+      const cfg = TELEMETRY_MODES[mode];
+      $$("[data-tel-mode]", form).forEach((tab) => {
+        const active = tab.dataset.telMode === mode;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      if (modalTitle) {
+        modalTitle.textContent = cfg.title;
+      }
+      if (submitBtn) submitBtn.textContent = cfg.submit;
+
+      const pool = $("[data-tel-pool]", form);
+      for (const el of fieldMap.values()) pool.append(el);
+      primaryBox.querySelectorAll(".form-section-label").forEach((el) => el.remove());
+
+      const auxWrap = fieldMap.get("aux_battery_v");
+      auxWrap.classList.toggle("wide", mode === "12v");
+      form.elements.aux_battery_v.required = mode === "12v";
+
+      if (!odoTouched) {
+        form.elements.odometer_km.value =
+          mode !== "12v" && odoDefault != null ? String(odoDefault) : "";
+      }
+
+      if (cfg.sections) {
+        for (const [heading, keys] of cfg.sections) {
+          const lbl = document.createElement("div");
+          lbl.className = "form-section-label";
+          lbl.textContent = heading;
+          primaryBox.append(lbl);
+          for (const k of keys) {
+            const el = fieldMap.get(k);
+            if (el) primaryBox.append(el);
+          }
+        }
+      } else {
+        for (const k of cfg.primary) {
+          const el = fieldMap.get(k);
+          if (el) primaryBox.append(el);
+        }
+      }
+
+      for (const k of cfg.more) {
+        const el = fieldMap.get(k);
+        if (el) moreBox.append(el);
+      }
+
+      moreWrap.hidden = cfg.more.length === 0;
+      if (moreTitleEl) moreTitleEl.textContent = cfg.moreTitle || "More options";
+      updateVoltageFeedback();
+      updateMoreBadge();
+
+      if (shouldFocus && cfg.focus && form.elements[cfg.focus]) {
+        form.elements[cfg.focus].focus();
+      }
+    }
+
+    form.elements.aux_battery_v.addEventListener("input", updateVoltageFeedback);
+    moreBox.addEventListener("input", updateMoreBadge);
+    $$("[data-tel-mode]", form).forEach((tab) => {
+      tab.addEventListener("click", () => {
+        if (tab.dataset.telMode === mode) return;
+        mode = tab.dataset.telMode;
+        syncTelemetryMode(true);
+      });
+    });
+
+    syncTelemetryMode(true);
+
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const cfg = TELEMETRY_MODES[mode];
+      const activeFields = new Set(cfg.primary);
+      for (const k of cfg.more) {
+        if (k === "timestamp" || (form.elements[k] && form.elements[k].value.trim() !== "")) {
+          activeFields.add(k);
+        }
+      }
+
+      const rawTs = activeFields.has("timestamp") ? form.elements.timestamp.value : "";
+      let timestamp = new Date().toISOString();
+      if (rawTs) {
+        const parsed = new Date(rawTs);
+        timestamp = Number.isNaN(+parsed) ? rawTs : parsed.toISOString();
+      }
+
+      const payload = {
+        source: cfg.source,
+        timestamp,
+        active_dtcs: [],
+        pending_dtcs: [],
+      };
+      for (const k of TELEMETRY_NUM_KEYS) {
+        const raw = activeFields.has(k) ? form.elements[k]?.value : "";
+        payload[k] = raw !== "" && raw !== undefined ? Number(raw) : null;
       }
       for (const k of ["active_dtcs", "pending_dtcs"]) {
-        payload[k] = (raw[k] || "")
+        const raw = activeFields.has(k) ? form.elements[k]?.value || "" : "";
+        payload[k] = raw
           .split(/[\s,;]+/)
           .map((s) => s.trim().toUpperCase())
           .filter(Boolean);
       }
+
+      if (mode === "12v") {
+        if (payload.aux_battery_v === null || !Number.isFinite(payload.aux_battery_v) || payload.aux_battery_v <= 0 || payload.aux_battery_v > 24) {
+          toast("Enter a valid 12V battery voltage (0–24 V)", true);
+          form.elements.aux_battery_v.focus();
+          return;
+        }
+      } else if (mode === "hybrid" || mode === "full") {
+        const hasMetric = TELEMETRY_NUM_KEYS.some((k) => k !== "odometer_km" && k !== "trip_distance_km" && payload[k] !== null);
+        const hasDtcs = payload.active_dtcs.length > 0 || payload.pending_dtcs.length > 0;
+        if (!hasMetric && !hasDtcs && payload.odometer_km === null && payload.trip_distance_km === null) {
+          toast("Enter at least one reading or trouble code", true);
+          return;
+        }
+      }
+
       saveForm("/ui/telemetry", "POST", payload);
     };
   }
@@ -2507,8 +3269,11 @@
       case "item-add":
         itemModal();
         break;
+      case "telemetry-12v":
+        telemetryModal("12v");
+        break;
       case "telemetry-add":
-        telemetryModal();
+        telemetryModal("full");
         break;
       case "edit-fuel":
         fuelModal(fuels().find((x) => String(x.id) === String(id)));
